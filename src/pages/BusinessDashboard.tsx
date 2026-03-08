@@ -1,50 +1,257 @@
-import { useState } from 'react';
-import { mockProducts, mockOrders } from '@/lib/mock-data';
+import { useState, useEffect } from 'react';
+import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import {
   Store, Package, ShoppingBag, BarChart3, Plus, Check, X, Clock,
-  TrendingUp, DollarSign, AlertTriangle, MapPin, LogOut, Settings,
+  TrendingUp, DollarSign, AlertTriangle, LogOut, Settings, Tag, Bell, Percent, Trash2,
 } from 'lucide-react';
 
-type Tab = 'dashboard' | 'products' | 'orders' | 'settings';
+type Tab = 'dashboard' | 'products' | 'orders' | 'offers' | 'settings';
 
 export default function BusinessDashboard() {
   const [tab, setTab] = useState<Tab>('dashboard');
   const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  const [shop, setShop] = useState<any>(null);
+  const [products, setProducts] = useState<any[]>([]);
+  const [orders, setOrders] = useState<any[]>([]);
+  const [offers, setOffers] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // New product form
+  const [newProduct, setNewProduct] = useState({ name: '', description: '', price: '', stock: '10' });
+  // New offer form
+  const [newOffer, setNewOffer] = useState({ title: '', code: '', type: 'percentage' as string, value: '', min_order: '0', valid_days: '30' });
+  // Shop settings
+  const [shopForm, setShopForm] = useState({ name: '', description: '', delivery_radius_km: '3', opening_time: '08:00', closing_time: '22:00', postal_codes: '' });
+
+  useEffect(() => {
+    if (!user) return;
+    const fetchData = async () => {
+      // Fetch shop
+      const { data: shopData } = await supabase
+        .from('shops')
+        .select('*')
+        .eq('owner_id', user.id)
+        .limit(1)
+        .single();
+      
+      if (shopData) {
+        setShop(shopData);
+        setShopForm({
+          name: shopData.name,
+          description: shopData.description || '',
+          delivery_radius_km: String(shopData.delivery_radius_km),
+          opening_time: shopData.opening_time,
+          closing_time: shopData.closing_time,
+          postal_codes: (shopData.postal_codes || []).join(', '),
+        });
+
+        // Fetch products
+        const { data: prods } = await supabase.from('products').select('*').eq('shop_id', shopData.id);
+        setProducts(prods || []);
+
+        // Fetch orders
+        const { data: ords } = await supabase
+          .from('orders')
+          .select('*, order_items(*)')
+          .eq('shop_id', shopData.id)
+          .order('created_at', { ascending: false });
+        setOrders(ords || []);
+
+        // Fetch offers
+        const { data: offs } = await supabase.from('offers').select('*').eq('shop_id', shopData.id);
+        setOffers(offs || []);
+      }
+      setLoading(false);
+    };
+    fetchData();
+
+    // Real-time orders
+    if (shop) {
+      const channel = supabase
+        .channel('business-orders')
+        .on('postgres_changes', {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'orders',
+          filter: `shop_id=eq.${shop.id}`,
+        }, (payload) => {
+          setOrders(prev => [payload.new as any, ...prev]);
+          toast.info('New order received!');
+        })
+        .subscribe();
+      return () => { supabase.removeChannel(channel); };
+    }
+  }, [user, shop?.id]);
+
+  const createShop = async () => {
+    if (!user) return;
+    const { data, error } = await supabase
+      .from('shops')
+      .insert({
+        owner_id: user.id,
+        name: shopForm.name || 'My Shop',
+        description: shopForm.description,
+        lat: 17.385,
+        lng: 78.4867,
+        delivery_radius_km: parseFloat(shopForm.delivery_radius_km) || 3,
+        opening_time: shopForm.opening_time,
+        closing_time: shopForm.closing_time,
+      })
+      .select()
+      .single();
+    if (error) { toast.error(error.message); return; }
+    setShop(data);
+    toast.success('Shop created!');
+  };
+
+  const addProduct = async () => {
+    if (!shop || !newProduct.name || !newProduct.price) return;
+    const { data, error } = await supabase
+      .from('products')
+      .insert({
+        shop_id: shop.id,
+        name: newProduct.name,
+        description: newProduct.description,
+        price: parseFloat(newProduct.price),
+        stock: parseInt(newProduct.stock) || 10,
+      })
+      .select()
+      .single();
+    if (error) { toast.error(error.message); return; }
+    setProducts(prev => [...prev, data]);
+    setNewProduct({ name: '', description: '', price: '', stock: '10' });
+    toast.success('Product added!');
+  };
+
+  const deleteProduct = async (id: string) => {
+    await supabase.from('products').delete().eq('id', id);
+    setProducts(prev => prev.filter(p => p.id !== id));
+    toast.success('Product removed');
+  };
+
+  const updateOrderStatus = async (orderId: string, status: string) => {
+    const { error } = await supabase.from('orders').update({ status }).eq('id', orderId);
+    if (error) { toast.error(error.message); return; }
+    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status } : o));
+    toast.success('Order updated');
+  };
+
+  const addOffer = async () => {
+    if (!shop || !newOffer.title || !newOffer.value) return;
+    const validTo = new Date();
+    validTo.setDate(validTo.getDate() + parseInt(newOffer.valid_days));
+    
+    const { data, error } = await supabase
+      .from('offers')
+      .insert({
+        shop_id: shop.id,
+        title: newOffer.title,
+        code: newOffer.code || null,
+        type: newOffer.type as any,
+        value: parseFloat(newOffer.value),
+        min_order: parseFloat(newOffer.min_order) || 0,
+        valid_to: validTo.toISOString(),
+      })
+      .select()
+      .single();
+    if (error) { toast.error(error.message); return; }
+    setOffers(prev => [...prev, data]);
+    setNewOffer({ title: '', code: '', type: 'percentage', value: '', min_order: '0', valid_days: '30' });
+    toast.success('Offer created!');
+  };
+
+  const saveShopSettings = async () => {
+    if (!shop) return;
+    const { error } = await supabase
+      .from('shops')
+      .update({
+        name: shopForm.name,
+        description: shopForm.description,
+        delivery_radius_km: parseFloat(shopForm.delivery_radius_km),
+        opening_time: shopForm.opening_time,
+        closing_time: shopForm.closing_time,
+        postal_codes: shopForm.postal_codes.split(',').map(s => s.trim()).filter(Boolean),
+      })
+      .eq('id', shop.id);
+    if (error) { toast.error(error.message); return; }
+    toast.success('Settings saved!');
+  };
 
   const tabs = [
     { id: 'dashboard' as Tab, label: 'Dashboard', icon: <BarChart3 className="h-4 w-4" /> },
     { id: 'products' as Tab, label: 'Products', icon: <ShoppingBag className="h-4 w-4" /> },
     { id: 'orders' as Tab, label: 'Orders', icon: <Package className="h-4 w-4" /> },
+    { id: 'offers' as Tab, label: 'Offers', icon: <Tag className="h-4 w-4" /> },
     { id: 'settings' as Tab, label: 'Settings', icon: <Settings className="h-4 w-4" /> },
   ];
 
-  const stats = [
-    { label: 'Today\'s Sales', value: '₹12,450', icon: <DollarSign className="h-5 w-5" />, change: '+18%' },
-    { label: 'Orders Today', value: '24', icon: <ShoppingBag className="h-5 w-5" />, change: '+5' },
-    { label: 'Pending', value: '3', icon: <Clock className="h-5 w-5" />, change: '' },
-    { label: 'Low Stock', value: '2', icon: <AlertTriangle className="h-5 w-5" />, change: '' },
-  ];
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background">
+        <div className="animate-pulse text-center">
+          <Store className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
+          <p className="text-muted-foreground text-sm">Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
+
+  if (!shop) {
+    return (
+      <div className="min-h-screen bg-background">
+        <header className="border-b bg-card sticky top-0 z-50">
+          <div className="container flex items-center justify-between h-14">
+            <div className="flex items-center gap-2">
+              <Store className="h-5 w-5 text-primary" />
+              <span className="font-display font-bold text-lg">GeoServe Business</span>
+            </div>
+            <Button variant="ghost" size="icon" onClick={() => { logout(); navigate('/'); }}><LogOut className="h-4 w-4" /></Button>
+          </div>
+        </header>
+        <div className="container max-w-md py-12">
+          <h2 className="text-2xl font-display font-bold mb-2">Create Your Shop</h2>
+          <p className="text-muted-foreground mb-6">Set up your business to start receiving orders</p>
+          <div className="geo-card p-6 space-y-4">
+            <div>
+              <label className="text-sm font-medium block mb-1">Shop Name</label>
+              <Input value={shopForm.name} onChange={e => setShopForm(p => ({ ...p, name: e.target.value }))} placeholder="My Kirana Store" />
+            </div>
+            <div>
+              <label className="text-sm font-medium block mb-1">Description</label>
+              <Input value={shopForm.description} onChange={e => setShopForm(p => ({ ...p, description: e.target.value }))} placeholder="Fresh groceries delivered fast" />
+            </div>
+            <Button variant="hero" className="w-full" onClick={createShop}>Create Shop</Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const pendingOrders = orders.filter(o => o.status === 'ORDER_PLACED');
+  const todayOrders = orders.filter(o => new Date(o.created_at).toDateString() === new Date().toDateString());
+  const todayRevenue = todayOrders.reduce((s, o) => s + Number(o.total), 0);
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
       <header className="border-b bg-card sticky top-0 z-50">
         <div className="container flex items-center justify-between h-14">
           <div className="flex items-center gap-2">
             <Store className="h-5 w-5 text-primary" />
-            <span className="font-display font-bold text-lg">GeoServe Business</span>
+            <span className="font-display font-bold text-lg">{shop.name}</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-sm text-muted-foreground">{user?.name}</span>
-            <Button variant="ghost" size="icon" onClick={logout}><LogOut className="h-4 w-4" /></Button>
+            <Button variant="ghost" size="icon" onClick={() => navigate('/notifications')}><Bell className="h-4 w-4" /></Button>
+            <Button variant="ghost" size="icon" onClick={() => { logout(); navigate('/'); }}><LogOut className="h-4 w-4" /></Button>
           </div>
         </div>
       </header>
 
-      {/* Tabs */}
       <div className="border-b bg-card">
         <div className="container flex gap-1 overflow-x-auto">
           {tabs.map(t => (
@@ -56,6 +263,11 @@ export default function BusinessDashboard() {
               }`}
             >
               {t.icon} {t.label}
+              {t.id === 'orders' && pendingOrders.length > 0 && (
+                <span className="h-5 w-5 rounded-full bg-destructive text-destructive-foreground text-xs flex items-center justify-center">
+                  {pendingOrders.length}
+                </span>
+              )}
             </button>
           ))}
         </div>
@@ -64,61 +276,50 @@ export default function BusinessDashboard() {
       <div className="container py-6">
         {tab === 'dashboard' && (
           <div className="space-y-6">
-            <h2 className="text-xl font-display font-bold">Overview</h2>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-              {stats.map((s, i) => (
+              {[
+                { label: "Today's Sales", value: `₹${todayRevenue}`, icon: <DollarSign className="h-5 w-5" /> },
+                { label: 'Orders Today', value: String(todayOrders.length), icon: <ShoppingBag className="h-5 w-5" /> },
+                { label: 'Pending', value: String(pendingOrders.length), icon: <Clock className="h-5 w-5" /> },
+                { label: 'Products', value: String(products.length), icon: <Package className="h-5 w-5" /> },
+              ].map((s, i) => (
                 <div key={i} className="geo-card p-4">
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center text-primary">{s.icon}</span>
-                    {s.change && <span className="geo-badge-success text-xs">{s.change}</span>}
-                  </div>
+                  <span className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center text-primary mb-2">{s.icon}</span>
                   <p className="text-2xl font-display font-bold">{s.value}</p>
                   <p className="text-sm text-muted-foreground">{s.label}</p>
                 </div>
               ))}
-            </div>
-
-            <div className="geo-card p-6">
-              <h3 className="font-display font-semibold mb-4">Recent Orders</h3>
-              <div className="space-y-3">
-                {mockOrders.slice(0, 3).map(order => (
-                  <div key={order.id} className="flex items-center justify-between py-2 border-b last:border-0">
-                    <div>
-                      <span className="font-medium text-sm">#{order.id}</span>
-                      <p className="text-xs text-muted-foreground">{order.items.length} items · {order.delivery_address}</p>
-                    </div>
-                    <div className="text-right">
-                      <span className="font-display font-bold">₹{order.total}</span>
-                      <p className="text-xs geo-badge-warning mt-1">{order.status.replace(/_/g, ' ')}</p>
-                    </div>
-                  </div>
-                ))}
-              </div>
             </div>
           </div>
         )}
 
         {tab === 'products' && (
           <div className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-xl font-display font-bold">Products</h2>
-              <Button variant="hero" size="sm"><Plus className="h-4 w-4 mr-1" /> Add Product</Button>
+            <h2 className="text-xl font-display font-bold">Products ({products.length})</h2>
+            <div className="geo-card p-4 space-y-3">
+              <p className="text-sm font-medium">Add New Product</p>
+              <div className="grid grid-cols-2 gap-3">
+                <Input placeholder="Product name" value={newProduct.name} onChange={e => setNewProduct(p => ({ ...p, name: e.target.value }))} />
+                <Input placeholder="Price" type="number" value={newProduct.price} onChange={e => setNewProduct(p => ({ ...p, price: e.target.value }))} />
+              </div>
+              <Input placeholder="Description" value={newProduct.description} onChange={e => setNewProduct(p => ({ ...p, description: e.target.value }))} />
+              <div className="flex gap-3">
+                <Input placeholder="Stock" type="number" value={newProduct.stock} onChange={e => setNewProduct(p => ({ ...p, stock: e.target.value }))} className="w-24" />
+                <Button variant="hero" onClick={addProduct}><Plus className="h-4 w-4 mr-1" /> Add</Button>
+              </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
-              {mockProducts.slice(0, 4).map(product => (
-                <div key={product.id} className="geo-card p-4">
-                  <div className="flex justify-between items-start">
-                    <div>
-                      <h3 className="font-medium">{product.name}</h3>
-                      <p className="text-sm text-muted-foreground">{product.category}</p>
-                      <p className="font-display font-bold text-primary mt-1">₹{product.price}</p>
-                    </div>
-                    <div className="text-right">
-                      <span className={`text-xs ${product.stock < 10 ? 'geo-badge-warning' : 'geo-badge-success'}`}>
-                        Stock: {product.stock}
-                      </span>
-                    </div>
+              {products.map(p => (
+                <div key={p.id} className="geo-card p-4 flex justify-between items-start">
+                  <div>
+                    <h3 className="font-medium">{p.name}</h3>
+                    <p className="text-sm text-muted-foreground">{p.description}</p>
+                    <p className="font-display font-bold text-primary mt-1">₹{p.price}</p>
+                    <span className={`text-xs ${p.stock < 10 ? 'geo-badge-warning' : 'geo-badge-success'}`}>Stock: {p.stock}</span>
                   </div>
+                  <Button variant="ghost" size="icon" className="text-destructive" onClick={() => deleteProduct(p.id)}>
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
                 </div>
               ))}
             </div>
@@ -127,31 +328,107 @@ export default function BusinessDashboard() {
 
         {tab === 'orders' && (
           <div className="space-y-4">
-            <h2 className="text-xl font-display font-bold">Orders</h2>
-            {mockOrders.map(order => (
-              <div key={order.id} className="geo-card p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <div>
-                    <span className="font-medium">#{order.id}</span>
-                    <span className="text-sm text-muted-foreground ml-2">{new Date(order.created_at).toLocaleString()}</span>
-                  </div>
-                  <span className="geo-badge-warning">{order.status.replace(/_/g, ' ')}</span>
-                </div>
-                {order.items.map(item => (
-                  <div key={item.id} className="flex justify-between text-sm py-1">
-                    <span>{item.product_name} × {item.quantity}</span>
-                    <span>₹{item.price * item.quantity}</span>
-                  </div>
-                ))}
-                <div className="border-t mt-3 pt-3 flex items-center justify-between">
-                  <div className="flex gap-2">
-                    <Button variant="success" size="sm"><Check className="h-3 w-3 mr-1" /> Accept</Button>
-                    <Button variant="destructive" size="sm"><X className="h-3 w-3 mr-1" /> Reject</Button>
-                  </div>
-                  <span className="font-display font-bold">₹{order.total}</span>
-                </div>
+            <h2 className="text-xl font-display font-bold">Orders ({orders.length})</h2>
+            {orders.length === 0 ? (
+              <div className="text-center py-12">
+                <Package className="h-12 w-12 text-muted-foreground/30 mx-auto mb-3" />
+                <p className="text-muted-foreground">No orders yet</p>
               </div>
-            ))}
+            ) : (
+              orders.map(order => (
+                <div key={order.id} className="geo-card p-5">
+                  <div className="flex items-center justify-between mb-3">
+                    <div>
+                      <span className="font-medium font-mono text-sm">#{order.id.slice(0, 8)}</span>
+                      <span className="text-xs text-muted-foreground ml-2">{new Date(order.created_at).toLocaleString()}</span>
+                    </div>
+                    <span className="geo-badge-warning text-xs">{(order.status as string).replace(/_/g, ' ')}</span>
+                  </div>
+                  {order.order_items?.map((item: any) => (
+                    <div key={item.id} className="flex justify-between text-sm py-0.5">
+                      <span>{item.product_name} × {item.quantity}</span>
+                      <span>₹{item.price * item.quantity}</span>
+                    </div>
+                  ))}
+                  <div className="border-t mt-3 pt-3 flex items-center justify-between">
+                    <div className="flex gap-2">
+                      {order.status === 'ORDER_PLACED' && (
+                        <>
+                          <Button variant="success" size="sm" onClick={() => updateOrderStatus(order.id, 'ACCEPTED_BY_BUSINESS')}>
+                            <Check className="h-3 w-3 mr-1" /> Accept
+                          </Button>
+                          <Button variant="destructive" size="sm" onClick={() => updateOrderStatus(order.id, 'CANCELLED')}>
+                            <X className="h-3 w-3 mr-1" /> Reject
+                          </Button>
+                        </>
+                      )}
+                      {order.status === 'ACCEPTED_BY_BUSINESS' && (
+                        <Button variant="default" size="sm" onClick={() => updateOrderStatus(order.id, 'PREPARING')}>Start Preparing</Button>
+                      )}
+                      {order.status === 'PREPARING' && (
+                        <Button variant="default" size="sm" onClick={() => updateOrderStatus(order.id, 'READY_FOR_PICKUP')}>Ready for Pickup</Button>
+                      )}
+                    </div>
+                    <span className="font-display font-bold">₹{order.total}</span>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
+
+        {tab === 'offers' && (
+          <div className="space-y-4">
+            <h2 className="text-xl font-display font-bold">Offers & Promotions</h2>
+            <div className="geo-card p-4 space-y-3">
+              <p className="text-sm font-medium">Create New Offer</p>
+              <Input placeholder="Offer title (e.g. 20% OFF Evening Special)" value={newOffer.title} onChange={e => setNewOffer(p => ({ ...p, title: e.target.value }))} />
+              <div className="grid grid-cols-2 gap-3">
+                <Input placeholder="Coupon code (optional)" value={newOffer.code} onChange={e => setNewOffer(p => ({ ...p, code: e.target.value.toUpperCase() }))} className="font-mono" />
+                <select
+                  className="border rounded-md px-3 py-2 text-sm bg-background"
+                  value={newOffer.type}
+                  onChange={e => setNewOffer(p => ({ ...p, type: e.target.value }))}
+                >
+                  <option value="percentage">Percentage %</option>
+                  <option value="flat">Flat ₹</option>
+                  <option value="free_delivery">Free Delivery</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <Input placeholder="Value" type="number" value={newOffer.value} onChange={e => setNewOffer(p => ({ ...p, value: e.target.value }))} />
+                <Input placeholder="Min order ₹" type="number" value={newOffer.min_order} onChange={e => setNewOffer(p => ({ ...p, min_order: e.target.value }))} />
+                <Input placeholder="Valid days" type="number" value={newOffer.valid_days} onChange={e => setNewOffer(p => ({ ...p, valid_days: e.target.value }))} />
+              </div>
+              <Button variant="hero" onClick={addOffer}><Plus className="h-4 w-4 mr-1" /> Create Offer</Button>
+            </div>
+            <div className="space-y-3">
+              {offers.map(offer => (
+                <div key={offer.id} className="geo-card p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <h3 className="font-medium">{offer.title}</h3>
+                      <div className="flex gap-2 mt-1">
+                        <span className="geo-badge-success">
+                          {offer.type === 'percentage' ? `${offer.value}% off` : offer.type === 'flat' ? `₹${offer.value} off` : 'Free delivery'}
+                        </span>
+                        {offer.code && <span className="geo-badge-info font-mono">{offer.code}</span>}
+                        {offer.min_order > 0 && <span className="text-xs text-muted-foreground">Min ₹{offer.min_order}</span>}
+                      </div>
+                    </div>
+                    <span className={offer.is_active ? 'geo-badge-success' : 'geo-badge-error'}>
+                      {offer.is_active ? 'Active' : 'Inactive'}
+                    </span>
+                  </div>
+                </div>
+              ))}
+              {offers.length === 0 && (
+                <div className="text-center py-8">
+                  <Tag className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
+                  <p className="text-sm text-muted-foreground">No offers yet. Create one above!</p>
+                </div>
+              )}
+            </div>
           </div>
         )}
 
@@ -161,31 +438,31 @@ export default function BusinessDashboard() {
             <div className="geo-card p-6 space-y-4">
               <div>
                 <label className="text-sm font-medium block mb-1">Shop Name</label>
-                <Input defaultValue="Fresh Mart Kirana" />
+                <Input value={shopForm.name} onChange={e => setShopForm(p => ({ ...p, name: e.target.value }))} />
               </div>
               <div>
-                <label className="text-sm font-medium block mb-1">Category</label>
-                <Input defaultValue="Grocery" />
+                <label className="text-sm font-medium block mb-1">Description</label>
+                <Input value={shopForm.description} onChange={e => setShopForm(p => ({ ...p, description: e.target.value }))} />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-sm font-medium block mb-1">Opening Time</label>
-                  <Input type="time" defaultValue="07:00" />
+                  <Input type="time" value={shopForm.opening_time} onChange={e => setShopForm(p => ({ ...p, opening_time: e.target.value }))} />
                 </div>
                 <div>
                   <label className="text-sm font-medium block mb-1">Closing Time</label>
-                  <Input type="time" defaultValue="22:00" />
+                  <Input type="time" value={shopForm.closing_time} onChange={e => setShopForm(p => ({ ...p, closing_time: e.target.value }))} />
                 </div>
               </div>
               <div>
                 <label className="text-sm font-medium block mb-1">Delivery Radius (km)</label>
-                <Input type="number" defaultValue="3" />
+                <Input type="number" value={shopForm.delivery_radius_km} onChange={e => setShopForm(p => ({ ...p, delivery_radius_km: e.target.value }))} />
               </div>
               <div>
                 <label className="text-sm font-medium block mb-1">Postal Codes (comma-separated)</label>
-                <Input defaultValue="500001, 500002" />
+                <Input value={shopForm.postal_codes} onChange={e => setShopForm(p => ({ ...p, postal_codes: e.target.value }))} placeholder="500001, 500002" />
               </div>
-              <Button variant="hero">Save Changes</Button>
+              <Button variant="hero" onClick={saveShopSettings}>Save Changes</Button>
             </div>
           </div>
         )}
