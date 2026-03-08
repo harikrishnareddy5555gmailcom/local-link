@@ -133,7 +133,7 @@ export default function BusinessDashboard() {
     setOrders(prev => prev.map(o => o.id === orderId ? { ...o, payment_status: 'confirmed' } : o));
     toast.success('Payment confirmed!');
   };
-
+  const updateOrderStatus = async (orderId: string, status: string) => {
     const { error } = await supabase.from('orders').update({ status: status as any }).eq('id', orderId);
     if (error) { toast.error(error.message); return; }
     setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status } : o));
