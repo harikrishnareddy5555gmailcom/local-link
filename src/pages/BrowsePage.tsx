@@ -12,7 +12,7 @@ import { LatLng } from '@/lib/location';
 
 export default function BrowsePage() {
   const { location, setLocation, setAddress } = useLocationCtx();
-  const { addItem, items, itemCount, total } = useCart();
+  const { addItem, items, itemCount, total, updateQuantity } = useCart();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedShop, setSelectedShop] = useState<string | null>(null);
