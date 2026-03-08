@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import {
   Store, Package, ShoppingBag, BarChart3, Plus, Check, X, Clock,
   TrendingUp, DollarSign, AlertTriangle, Settings, Tag, Bell, Percent, Trash2, Image, Upload,
+  Phone, QrCode, CreditCard, Banknote, CheckCircle2,
 } from 'lucide-react';
 
 type Tab = 'dashboard' | 'products' | 'orders' | 'offers' | 'settings';
@@ -27,7 +28,7 @@ export default function BusinessDashboard() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [newOffer, setNewOffer] = useState({ title: '', code: '', type: 'percentage' as string, value: '', min_order: '0', valid_days: '30' });
-  const [shopForm, setShopForm] = useState({ name: '', description: '', delivery_radius_km: '3', opening_time: '08:00', closing_time: '22:00', postal_codes: '' });
+  const [shopForm, setShopForm] = useState({ name: '', description: '', delivery_radius_km: '3', opening_time: '08:00', closing_time: '22:00', postal_codes: '', upi_id: '', upi_qr_url: '', phone: '' });
 
   useEffect(() => {
     if (!user) return;
@@ -38,11 +39,13 @@ export default function BusinessDashboard() {
         
         if (shopData) {
           setShop(shopData);
+          const sd = shopData as any;
           setShopForm({
-            name: shopData.name, description: shopData.description || '',
-            delivery_radius_km: String(shopData.delivery_radius_km),
-            opening_time: shopData.opening_time, closing_time: shopData.closing_time,
-            postal_codes: (shopData.postal_codes || []).join(', '),
+            name: sd.name, description: sd.description || '',
+            delivery_radius_km: String(sd.delivery_radius_km),
+            opening_time: sd.opening_time, closing_time: sd.closing_time,
+            postal_codes: (sd.postal_codes || []).join(', '),
+            upi_id: sd.upi_id || '', upi_qr_url: sd.upi_qr_url || '', phone: sd.phone || '',
           });
           const [prodsRes, ordsRes, offsRes] = await Promise.all([
             supabase.from('products').select('*').eq('shop_id', shopData.id),
@@ -124,6 +127,12 @@ export default function BusinessDashboard() {
     toast.success(available ? 'Product hidden' : 'Product visible');
   };
 
+  const confirmPayment = async (orderId: string) => {
+    const { error } = await supabase.from('orders').update({ payment_status: 'confirmed' } as any).eq('id', orderId);
+    if (error) { toast.error(error.message); return; }
+    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, payment_status: 'confirmed' } : o));
+    toast.success('Payment confirmed!');
+  };
   const updateOrderStatus = async (orderId: string, status: string) => {
     const { error } = await supabase.from('orders').update({ status: status as any }).eq('id', orderId);
     if (error) { toast.error(error.message); return; }
@@ -159,7 +168,10 @@ export default function BusinessDashboard() {
       delivery_radius_km: parseFloat(shopForm.delivery_radius_km),
       opening_time: shopForm.opening_time, closing_time: shopForm.closing_time,
       postal_codes: shopForm.postal_codes.split(',').map(s => s.trim()).filter(Boolean),
-    }).eq('id', shop.id);
+      upi_id: shopForm.upi_id || null,
+      upi_qr_url: shopForm.upi_qr_url || null,
+      phone: shopForm.phone || null,
+    } as any).eq('id', shop.id);
     if (error) { toast.error(error.message); return; }
     toast.success('Settings saved!');
   };
@@ -344,6 +356,20 @@ export default function BusinessDashboard() {
                     </div>
                     <span className="geo-badge-warning text-xs">{(order.status as string).replace(/_/g, ' ')}</span>
                   </div>
+                  {/* Payment info */}
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
+                    <span className="flex items-center gap-1">
+                      {(order as any).payment_method === 'upi' ? <><QrCode className="h-3 w-3" /> UPI</> : <><Banknote className="h-3 w-3" /> COD</>}
+                    </span>
+                    {(order as any).payment_method === 'upi' && (
+                      <span className={`px-1.5 py-0.5 rounded text-xs ${(order as any).payment_status === 'confirmed' ? 'bg-primary/10 text-primary' : 'bg-accent/10 text-accent-foreground'}`}>
+                        {(order as any).payment_status === 'confirmed' ? '✅ Confirmed' : '⏳ Pending confirmation'}
+                      </span>
+                    )}
+                    {(order as any).payment_reference && (
+                      <span className="font-mono">Ref: {(order as any).payment_reference}</span>
+                    )}
+                  </div>
                   {order.order_items?.map((item: any) => (
                     <div key={item.id} className="flex justify-between text-sm py-0.5">
                       <span>{item.product_name} × {item.quantity}</span>
@@ -367,6 +393,11 @@ export default function BusinessDashboard() {
                       )}
                       {order.status === 'PREPARING' && (
                         <Button variant="default" size="sm" onClick={() => updateOrderStatus(order.id, 'READY_FOR_PICKUP')}>Ready for Pickup</Button>
+                      )}
+                      {(order as any).payment_method === 'upi' && (order as any).payment_status !== 'confirmed' && (
+                        <Button variant="outline" size="sm" className="text-primary border-primary" onClick={() => confirmPayment(order.id)}>
+                          <CheckCircle2 className="h-3 w-3 mr-1" /> Confirm Payment
+                        </Button>
                       )}
                     </div>
                     <span className="font-display font-bold">₹{order.total}</span>
@@ -462,6 +493,28 @@ export default function BusinessDashboard() {
                 <label className="text-sm font-medium block mb-1">Postal Codes (comma-separated)</label>
                 <Input value={shopForm.postal_codes} onChange={e => setShopForm(p => ({ ...p, postal_codes: e.target.value }))} placeholder="500001, 500002" />
               </div>
+
+              {/* Contact & Payment */}
+              <div className="border-t pt-4 mt-2">
+                <h4 className="text-sm font-semibold flex items-center gap-2 mb-3"><Phone className="h-4 w-4 text-primary" /> Contact & Payment</h4>
+                <div className="space-y-3">
+                  <div>
+                    <label className="text-sm font-medium block mb-1">Shop Phone Number</label>
+                    <Input value={shopForm.phone} onChange={e => setShopForm(p => ({ ...p, phone: e.target.value }))} placeholder="+91 9876543210" />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium block mb-1 flex items-center gap-1"><QrCode className="h-3 w-3" /> UPI ID</label>
+                    <Input value={shopForm.upi_id} onChange={e => setShopForm(p => ({ ...p, upi_id: e.target.value }))} placeholder="shopname@upi" />
+                    <p className="text-xs text-muted-foreground mt-0.5">Customers can pay using this UPI ID</p>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium block mb-1 flex items-center gap-1"><QrCode className="h-3 w-3" /> UPI QR Code URL</label>
+                    <Input value={shopForm.upi_qr_url} onChange={e => setShopForm(p => ({ ...p, upi_qr_url: e.target.value }))} placeholder="https://... (link to your QR code image)" />
+                    <p className="text-xs text-muted-foreground mt-0.5">Upload your QR code image and paste the link here</p>
+                  </div>
+                </div>
+              </div>
+
               <Button variant="hero" onClick={saveShopSettings}>Save Changes</Button>
             </div>
           </div>

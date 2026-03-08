@@ -6,8 +6,11 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { MapPin, Minus, Plus, Trash2, ShoppingBag, Tag } from 'lucide-react';
+import { MapPin, Minus, Plus, Trash2, ShoppingBag, Tag, CreditCard, QrCode, Banknote } from 'lucide-react';
 import { toast } from 'sonner';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+
+type PaymentMethod = 'cod' | 'upi';
 
 export default function CartPage() {
   const { items, updateQuantity, removeItem, clearCart, total, itemCount } = useCart();
@@ -18,6 +21,10 @@ export default function CartPage() {
   const [discount, setDiscount] = useState(0);
   const [placing, setPlacing] = useState(false);
   const [deliveryAddress, setDeliveryAddress] = useState(address);
+  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('cod');
+  const [showUpiDialog, setShowUpiDialog] = useState(false);
+  const [shopUpiDetails, setShopUpiDetails] = useState<{ upi_id: string | null; upi_qr_url: string | null; name: string } | null>(null);
+  const [paymentReference, setPaymentReference] = useState('');
 
   const applyCoupon = async () => {
     if (!couponCode.trim()) return;
@@ -34,11 +41,37 @@ export default function CartPage() {
     toast.success(`Coupon applied! ₹${disc} off`);
   };
 
+  const fetchShopUpiDetails = async () => {
+    // Get the first shop from cart items
+    const shopId = items[0]?.product?.shop_id;
+    if (!shopId) return;
+    const { data } = await supabase.from('shops').select('name, upi_id, upi_qr_url').eq('id', shopId).single() as { data: any };
+    if (data) {
+      setShopUpiDetails({ upi_id: data.upi_id, upi_qr_url: data.upi_qr_url, name: data.name });
+      if (!data.upi_id && !data.upi_qr_url) {
+        toast.error('This shop has not set up UPI payment. Please use Cash on Delivery.');
+        setPaymentMethod('cod');
+        return;
+      }
+      setShowUpiDialog(true);
+    }
+  };
+
   const handleCheckout = async () => {
     if (!user || !location) { toast.error('Please set your location first'); return; }
     if (items.length === 0) return;
+
+    // If UPI selected, fetch shop UPI details and show dialog
+    if (paymentMethod === 'upi' && !paymentReference) {
+      await fetchShopUpiDetails();
+      return;
+    }
+
     setPlacing(true);
     try {
+      // Get user phone for delivery contact
+      const { data: profile } = await supabase.from('profiles').select('phone').eq('user_id', user.id).single();
+
       const shopGroups = items.reduce((acc, item) => {
         const shopId = item.product.shop_id || 'unknown';
         if (!acc[shopId]) acc[shopId] = [];
@@ -53,6 +86,9 @@ export default function CartPage() {
           delivery_lat: location.lat, delivery_lng: location.lng,
           delivery_address: deliveryAddress || `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`,
           coupon_code: couponCode || null, discount,
+          payment_method: paymentMethod,
+          payment_status: paymentMethod === 'upi' ? 'paid' : 'pending',
+          payment_reference: paymentReference || null,
         }).select().single();
         if (error) throw error;
         if (!order) throw new Error('Failed to create order');
@@ -64,7 +100,7 @@ export default function CartPage() {
         if (itemsError) throw itemsError;
       }
       toast.success('Order placed successfully!');
-      clearCart(); setDiscount(0); setCouponCode('');
+      clearCart(); setDiscount(0); setCouponCode(''); setPaymentReference('');
       navigate('/orders');
     } catch (err: any) {
       toast.error(err.message || 'Failed to place order');
@@ -119,6 +155,48 @@ export default function CartPage() {
           {location && <p className="text-xs text-muted-foreground mt-1">📍 {location.lat.toFixed(4)}, {location.lng.toFixed(4)}</p>}
         </div>
 
+        {/* Payment Method */}
+        <div className="geo-card p-4">
+          <label className="text-sm font-medium mb-3 block flex items-center gap-1">
+            <CreditCard className="h-3.5 w-3.5 text-primary" /> Payment Method
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <button
+              onClick={() => { setPaymentMethod('cod'); setPaymentReference(''); }}
+              className={`flex items-center gap-3 p-3 rounded-lg border-2 transition-all ${
+                paymentMethod === 'cod'
+                  ? 'border-primary bg-primary/5'
+                  : 'border-border hover:border-primary/40'
+              }`}
+            >
+              <Banknote className="h-5 w-5 text-primary" />
+              <div className="text-left">
+                <p className="text-sm font-medium">Cash on Delivery</p>
+                <p className="text-xs text-muted-foreground">Pay when delivered</p>
+              </div>
+            </button>
+            <button
+              onClick={() => setPaymentMethod('upi')}
+              className={`flex items-center gap-3 p-3 rounded-lg border-2 transition-all ${
+                paymentMethod === 'upi'
+                  ? 'border-primary bg-primary/5'
+                  : 'border-border hover:border-primary/40'
+              }`}
+            >
+              <QrCode className="h-5 w-5 text-primary" />
+              <div className="text-left">
+                <p className="text-sm font-medium">UPI Payment</p>
+                <p className="text-xs text-muted-foreground">Pay via UPI / QR</p>
+              </div>
+            </button>
+          </div>
+          {paymentReference && (
+            <div className="mt-3 p-2 rounded-lg bg-primary/5 border border-primary/20">
+              <p className="text-xs text-primary font-medium">✅ UPI Payment reference: {paymentReference}</p>
+            </div>
+          )}
+        </div>
+
         <div className="geo-card p-4">
           <label className="text-sm font-medium mb-2 block flex items-center gap-1">
             <Tag className="h-3.5 w-3.5 text-accent" /> Apply Coupon
@@ -131,6 +209,71 @@ export default function CartPage() {
         </div>
       </div>
 
+      {/* UPI Payment Dialog */}
+      <Dialog open={showUpiDialog} onOpenChange={setShowUpiDialog}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <QrCode className="h-5 w-5 text-primary" /> Pay via UPI
+            </DialogTitle>
+          </DialogHeader>
+          {shopUpiDetails && (
+            <div className="space-y-4">
+              <div className="text-center">
+                <p className="text-sm text-muted-foreground mb-1">Pay to</p>
+                <p className="font-display font-bold text-lg">{shopUpiDetails.name}</p>
+                <p className="text-2xl font-display font-bold text-primary mt-1">₹{finalTotal}</p>
+              </div>
+
+              {shopUpiDetails.upi_qr_url && (
+                <div className="flex justify-center">
+                  <div className="p-4 bg-white rounded-xl border-2 border-border">
+                    <img src={shopUpiDetails.upi_qr_url} alt="UPI QR Code" className="h-48 w-48 object-contain" />
+                  </div>
+                </div>
+              )}
+
+              {shopUpiDetails.upi_id && (
+                <div className="text-center p-3 rounded-lg bg-secondary">
+                  <p className="text-xs text-muted-foreground mb-1">UPI ID</p>
+                  <p className="font-mono font-bold text-foreground select-all">{shopUpiDetails.upi_id}</p>
+                  <Button
+                    variant="ghost" size="sm" className="mt-1"
+                    onClick={() => {
+                      navigator.clipboard.writeText(shopUpiDetails.upi_id || '');
+                      toast.success('UPI ID copied!');
+                    }}
+                  >
+                    Copy UPI ID
+                  </Button>
+                </div>
+              )}
+
+              <div>
+                <label className="text-sm font-medium mb-1 block">Transaction / Reference ID</label>
+                <Input
+                  value={paymentReference}
+                  onChange={e => setPaymentReference(e.target.value)}
+                  placeholder="Enter UPI transaction ID after payment"
+                />
+                <p className="text-xs text-muted-foreground mt-1">Enter the transaction ID from your UPI app after making the payment</p>
+              </div>
+
+              <Button
+                variant="hero" className="w-full"
+                disabled={!paymentReference.trim()}
+                onClick={() => {
+                  setShowUpiDialog(false);
+                  handleCheckout();
+                }}
+              >
+                Confirm Payment & Place Order
+              </Button>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
       <div className="fixed bottom-0 right-0 left-0 md:left-[--sidebar-width] bg-card border-t p-4 z-30">
         <div className="max-w-lg mx-auto">
           <div className="space-y-1 mb-3">
@@ -142,13 +285,17 @@ export default function CartPage() {
                 <span className="text-primary">Discount</span><span className="text-primary">-₹{discount}</span>
               </div>
             )}
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Payment</span>
+              <span className="text-xs">{paymentMethod === 'upi' ? '💳 UPI' : '💵 Cash on Delivery'}</span>
+            </div>
             <div className="flex justify-between pt-1 border-t">
               <span className="font-medium">Total</span>
               <span className="text-2xl font-display font-bold">₹{finalTotal}</span>
             </div>
           </div>
           <Button variant="hero" size="lg" className="w-full" onClick={handleCheckout} disabled={placing}>
-            {placing ? 'Placing Order...' : 'Place Order'}
+            {placing ? 'Placing Order...' : paymentMethod === 'upi' && !paymentReference ? 'Pay & Place Order' : 'Place Order'}
           </Button>
         </div>
       </div>

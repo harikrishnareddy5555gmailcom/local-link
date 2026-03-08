@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { MapView } from '@/components/MapView';
 import { toast } from 'sonner';
 import {
-  Truck, Package, MapPin, CheckCircle2, Navigation, DollarSign, Clock, Star,
+  Truck, Package, MapPin, CheckCircle2, Navigation, DollarSign, Clock, Star, Phone, QrCode, Banknote,
 } from 'lucide-react';
 
 type DeliveryStatus = 'assigned' | 'picked_up' | 'on_the_way' | 'delivered';
@@ -153,10 +153,25 @@ export default function DeliveryDashboard() {
                   </div>
                   {d.orders && (
                     <>
-                      <p className="text-sm text-muted-foreground flex items-center gap-1 mb-2">
+                      <p className="text-sm text-muted-foreground flex items-center gap-1 mb-1">
                         <MapPin className="h-3 w-3 text-destructive" />
                         {d.orders.delivery_address || `${d.orders.delivery_lat?.toFixed(3)}, ${d.orders.delivery_lng?.toFixed(3)}`}
                       </p>
+                      {/* Customer phone */}
+                      {(d as any).customer_phone && (
+                        <a href={`tel:${(d as any).customer_phone}`}
+                          className="flex items-center gap-1.5 text-sm text-primary hover:underline mb-2 w-fit">
+                          <Phone className="h-3 w-3" /> Call Customer: {(d as any).customer_phone}
+                        </a>
+                      )}
+                      {/* Payment info */}
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground mb-2">
+                        {(d.orders as any).payment_method === 'upi' ? (
+                          <span className="flex items-center gap-1"><QrCode className="h-3 w-3" /> UPI {(d.orders as any).payment_status === 'confirmed' ? '✅' : '⏳'}</span>
+                        ) : (
+                          <span className="flex items-center gap-1"><Banknote className="h-3 w-3" /> Collect ₹{d.orders.total} Cash</span>
+                        )}
+                      </div>
                       {d.orders.order_items?.map((item: any) => (
                         <div key={item.id} className="text-sm text-muted-foreground">{item.product_name} × {item.quantity}</div>
                       ))}
