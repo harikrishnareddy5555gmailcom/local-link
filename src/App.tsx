@@ -36,6 +36,7 @@ function ProtectedWithLayout({ children, allowedRoles }: { children: React.React
 
 const App = () => (
   <QueryClientProvider client={queryClient}>
+    <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey="geoserve-theme">
     <TooltipProvider>
       <AuthProvider>
         <LocationProvider>
