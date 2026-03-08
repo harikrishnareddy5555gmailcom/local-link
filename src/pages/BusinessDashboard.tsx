@@ -136,7 +136,7 @@ export default function BusinessDashboard() {
   };
 
   const updateOrderStatus = async (orderId: string, status: string) => {
-    const { error } = await supabase.from('orders').update({ status }).eq('id', orderId);
+    const { error } = await supabase.from('orders').update({ status: status as any }).eq('id', orderId);
     if (error) { toast.error(error.message); return; }
     setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status } : o));
     toast.success('Order updated');
