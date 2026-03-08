@@ -6,7 +6,22 @@ import {
   Truck, Package, MapPin, CheckCircle2, Navigation, DollarSign, LogOut,
 } from 'lucide-react';
 
-const mockDeliveries = [
+type DeliveryStatus = 'assigned' | 'picked_up' | 'on_the_way' | 'delivered';
+
+interface MockDelivery {
+  id: string;
+  orderId: string;
+  shopName: string;
+  customerAddress: string;
+  customerLat: number;
+  customerLng: number;
+  shopLat: number;
+  shopLng: number;
+  status: DeliveryStatus;
+  earning: number;
+}
+
+const mockDeliveries: MockDelivery[] = [
   {
     id: 'd1', orderId: 'ord1', shopName: 'Fresh Mart Kirana',
     customerAddress: '123 MG Road, Hyderabad',
