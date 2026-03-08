@@ -1,0 +1,160 @@
+import { useNavigate, useLocation } from 'react-router-dom';
+import { useAuth, UserRole } from '@/contexts/AuthContext';
+import { useCart } from '@/contexts/CartContext';
+import {
+  Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
+  SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger,
+  useSidebar,
+} from '@/components/ui/sidebar';
+import { NavLink } from '@/components/NavLink';
+import { Button } from '@/components/ui/button';
+import {
+  MapPin, Store, ShoppingBag, Package, BarChart3, Truck, Shield, Users, Tag,
+  Settings, Bell, LogOut, User, ShoppingCart, Home, Star, Navigation,
+  DollarSign, ClipboardList, Heart,
+} from 'lucide-react';
+
+interface NavItem {
+  title: string;
+  url: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badge?: number;
+}
+
+const roleNavItems: Record<UserRole, NavItem[]> = {
+  customer: [
+    { title: 'Browse Shops', url: '/browse', icon: Home },
+    { title: 'My Orders', url: '/orders', icon: Package },
+    { title: 'Cart', url: '/cart', icon: ShoppingCart },
+    { title: 'Notifications', url: '/notifications', icon: Bell },
+    { title: 'Profile', url: '/profile', icon: User },
+  ],
+  business_owner: [
+    { title: 'Dashboard', url: '/business', icon: BarChart3 },
+    { title: 'Notifications', url: '/notifications', icon: Bell },
+    { title: 'Profile', url: '/profile', icon: User },
+  ],
+  delivery_agent: [
+    { title: 'Deliveries', url: '/delivery', icon: Truck },
+    { title: 'Notifications', url: '/notifications', icon: Bell },
+    { title: 'Profile', url: '/profile', icon: User },
+  ],
+  admin: [
+    { title: 'Admin Panel', url: '/admin', icon: Shield },
+    { title: 'Notifications', url: '/notifications', icon: Bell },
+    { title: 'Profile', url: '/profile', icon: User },
+  ],
+};
+
+const roleLabels: Record<UserRole, string> = {
+  customer: 'Customer',
+  business_owner: 'Business',
+  delivery_agent: 'Delivery',
+  admin: 'Admin',
+};
+
+const roleIcons: Record<UserRole, React.ReactNode> = {
+  customer: <MapPin className="h-5 w-5" />,
+  business_owner: <Store className="h-5 w-5" />,
+  delivery_agent: <Truck className="h-5 w-5" />,
+  admin: <Shield className="h-5 w-5" />,
+};
+
+function AppSidebar() {
+  const { user, logout } = useAuth();
+  const { itemCount } = useCart();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { state } = useSidebar();
+  const collapsed = state === 'collapsed';
+
+  if (!user) return null;
+
+  const navItems = roleNavItems[user.role] || roleNavItems.customer;
+
+  return (
+    <Sidebar collapsible="icon">
+      <SidebarContent>
+        {/* Brand */}
+        <div className="p-4 border-b border-sidebar-border">
+          <div className="flex items-center gap-2">
+            <span className="text-sidebar-primary">{roleIcons[user.role]}</span>
+            {!collapsed && (
+              <div>
+                <span className="font-display font-bold text-sidebar-foreground text-sm">GeoServe</span>
+                <span className="text-xs text-sidebar-foreground/60 ml-1">{roleLabels[user.role]}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <SidebarGroup>
+          <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu>
+              {navItems.map((item) => (
+                <SidebarMenuItem key={item.title}>
+                  <SidebarMenuButton asChild>
+                    <NavLink
+                      to={item.url}
+                      end={item.url === '/browse'}
+                      className="hover:bg-sidebar-accent/50"
+                      activeClassName="bg-sidebar-accent text-sidebar-primary font-medium"
+                    >
+                      <item.icon className="mr-2 h-4 w-4" />
+                      {!collapsed && (
+                        <span className="flex-1">{item.title}</span>
+                      )}
+                      {!collapsed && item.title === 'Cart' && itemCount > 0 && (
+                        <span className="h-5 min-w-5 px-1 rounded-full bg-sidebar-primary text-sidebar-primary-foreground text-xs flex items-center justify-center">
+                          {itemCount}
+                        </span>
+                      )}
+                    </NavLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+
+        {/* User section at bottom */}
+        <div className="mt-auto p-4 border-t border-sidebar-border">
+          {!collapsed && (
+            <div className="mb-3">
+              <p className="text-sm font-medium text-sidebar-foreground truncate">{user.name}</p>
+              <p className="text-xs text-sidebar-foreground/60 truncate">{user.email}</p>
+            </div>
+          )}
+          <Button
+            variant="ghost"
+            size={collapsed ? 'icon' : 'sm'}
+            className="w-full text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+            onClick={() => { logout(); navigate('/'); }}
+          >
+            <LogOut className="h-4 w-4" />
+            {!collapsed && <span className="ml-2">Sign Out</span>}
+          </Button>
+        </div>
+      </SidebarContent>
+    </Sidebar>
+  );
+}
+
+export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <SidebarProvider>
+      <div className="min-h-screen flex w-full">
+        <AppSidebar />
+        <div className="flex-1 flex flex-col min-w-0">
+          <header className="h-12 flex items-center border-b bg-card px-4 sticky top-0 z-40">
+            <SidebarTrigger className="mr-3" />
+          </header>
+          <main className="flex-1">
+            {children}
+          </main>
+        </div>
+      </div>
+    </SidebarProvider>
+  );
+}
