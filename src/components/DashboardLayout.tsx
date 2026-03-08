@@ -122,23 +122,30 @@ function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {/* User section at bottom */}
-        <div className="mt-auto p-4 border-t border-sidebar-border">
-          {!collapsed && (
-            <div className="mb-3">
-              <p className="text-sm font-medium text-sidebar-foreground truncate">{user.name}</p>
-              <p className="text-xs text-sidebar-foreground/60 truncate">{user.email}</p>
-            </div>
-          )}
-          <Button
-            variant="ghost"
-            size={collapsed ? 'icon' : 'sm'}
-            className="w-full text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent"
-            onClick={() => { logout(); navigate('/'); }}
-          >
-            <LogOut className="h-4 w-4" />
-            {!collapsed && <span className="ml-2">Sign Out</span>}
-          </Button>
+        {/* Theme toggle + User section at bottom */}
+        <div className="mt-auto border-t border-sidebar-border">
+          <div className="px-4 py-3 flex items-center gap-2">
+            <Sun className="h-4 w-4 text-sidebar-foreground/60" />
+            {!collapsed && <ThemeToggle />}
+            {collapsed && <ThemeToggleIcon />}
+          </div>
+          <div className="px-4 pb-4">
+            {!collapsed && (
+              <div className="mb-3">
+                <p className="text-sm font-medium text-sidebar-foreground truncate">{user.name}</p>
+                <p className="text-xs text-sidebar-foreground/60 truncate">{user.email}</p>
+              </div>
+            )}
+            <Button
+              variant="ghost"
+              size={collapsed ? 'icon' : 'sm'}
+              className="w-full text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+              onClick={() => { logout(); navigate('/'); }}
+            >
+              <LogOut className="h-4 w-4" />
+              {!collapsed && <span className="ml-2">Sign Out</span>}
+            </Button>
+          </div>
         </div>
       </SidebarContent>
     </Sidebar>
