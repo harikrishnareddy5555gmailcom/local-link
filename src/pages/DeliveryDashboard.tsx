@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { MapView } from '@/components/MapView';
 import { toast } from 'sonner';
 import {
-  Truck, Package, MapPin, CheckCircle2, Navigation, DollarSign, Clock, Star,
+  Truck, Package, MapPin, CheckCircle2, Navigation, DollarSign, Clock, Star, Phone, QrCode, Banknote,
 } from 'lucide-react';
 
 type DeliveryStatus = 'assigned' | 'picked_up' | 'on_the_way' | 'delivered';
