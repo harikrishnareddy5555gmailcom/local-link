@@ -370,6 +370,7 @@ export default function BusinessDashboard() {
                       <span className="font-mono">Ref: {(order as any).payment_reference}</span>
                     )}
                   </div>
+                  {order.order_items?.map((item: any) => (
                     <div key={item.id} className="flex justify-between text-sm py-0.5">
                       <span>{item.product_name} × {item.quantity}</span>
                       <span>₹{item.price * item.quantity}</span>
