@@ -5,14 +5,15 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth, UserRole } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
-import { MapPin, Store, Truck, Shield, ArrowLeft, Eye, EyeOff } from 'lucide-react';
+import { MapPin, Store, Truck, ArrowLeft, Eye, EyeOff, Phone, CheckCircle2, Clock } from 'lucide-react';
 import { toast } from 'sonner';
+
+const ADMIN_PHONE = '+91 9876543210'; // Admin contact number
 
 const roles: { value: UserRole; label: string; icon: React.ReactNode; desc: string }[] = [
   { value: 'customer', label: 'Customer', icon: <MapPin className="h-5 w-5" />, desc: 'Order & get delivery' },
   { value: 'business_owner', label: 'Business Owner', icon: <Store className="h-5 w-5" />, desc: 'Manage your shop' },
   { value: 'delivery_agent', label: 'Delivery Agent', icon: <Truck className="h-5 w-5" />, desc: 'Deliver orders' },
-  { value: 'admin', label: 'Admin', icon: <Shield className="h-5 w-5" />, desc: 'Platform management' },
 ];
 
 const roleRoutes: Record<UserRole, string> = {
@@ -25,16 +26,17 @@ const roleRoutes: Record<UserRole, string> = {
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
   const [showForgotPassword, setShowForgotPassword] = useState(false);
+  const [showPendingApproval, setShowPendingApproval] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
+  const [phone, setPhone] = useState('');
   const [selectedRole, setSelectedRole] = useState<UserRole>('customer');
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const { login, signup, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
 
-  // Redirect if already authenticated
   useEffect(() => {
     if (isAuthenticated && user) {
       navigate(roleRoutes[user.role], { replace: true });
@@ -43,19 +45,32 @@ export default function AuthPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!phone && !isLogin) {
+      toast.error('Please enter your mobile number');
+      return;
+    }
     setSubmitting(true);
     try {
       if (isLogin) {
         const { error } = await login(email, password);
         if (error) {
-          toast.error(error);
+          if (error.includes('pending admin approval')) {
+            setShowPendingApproval(true);
+          } else {
+            toast.error(error);
+          }
         }
       } else {
-        const { error } = await signup(email, password, name, selectedRole);
+        const { error } = await signup(email, password, name, selectedRole, phone);
         if (error) {
           toast.error(error);
         } else {
-          toast.success('Account created! Please check your email to verify.');
+          if (selectedRole === 'business_owner' || selectedRole === 'delivery_agent') {
+            setShowPendingApproval(true);
+            toast.success('Account created! Your account needs admin approval before you can login.');
+          } else {
+            toast.success('Account created! Please check your email to verify.');
+          }
         }
       }
     } finally {
@@ -103,7 +118,30 @@ export default function AuthPage() {
             </div>
           </div>
 
-          {showForgotPassword ? (
+          {showPendingApproval ? (
+            <div className="text-center space-y-6">
+              <div className="h-16 w-16 rounded-full bg-amber-100 dark:bg-amber-900/30 flex items-center justify-center mx-auto">
+                <Clock className="h-8 w-8 text-amber-600 dark:text-amber-400" />
+              </div>
+              <div>
+                <h2 className="text-2xl font-display font-bold">Approval Pending</h2>
+                <p className="text-muted-foreground mt-2">
+                  Your account has been registered successfully. An admin needs to approve your account before you can login.
+                </p>
+              </div>
+              <div className="geo-card p-4 space-y-2">
+                <p className="text-sm font-medium">Contact Admin for Activation</p>
+                <a href={`tel:${ADMIN_PHONE}`} className="inline-flex items-center gap-2 text-primary font-bold text-lg hover:underline">
+                  <Phone className="h-5 w-5" />
+                  {ADMIN_PHONE}
+                </a>
+                <p className="text-xs text-muted-foreground">Call the admin to get your account activated faster</p>
+              </div>
+              <Button variant="outline" onClick={() => { setShowPendingApproval(false); setIsLogin(true); }} className="w-full">
+                Back to Login
+              </Button>
+            </div>
+          ) : showForgotPassword ? (
             <>
               <div>
                 <button onClick={() => setShowForgotPassword(false)} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4">
@@ -137,25 +175,32 @@ export default function AuthPage() {
                       <Input id="name" value={name} onChange={e => setName(e.target.value)} placeholder="Your name" required />
                     </div>
                     <div>
+                      <Label htmlFor="phone">Mobile Number</Label>
+                      <Input id="phone" type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="+91 9876543210" required />
+                    </div>
+                    <div>
                       <Label className="text-sm font-medium mb-3 block">I am a</Label>
-                      <div className="grid grid-cols-2 gap-3">
+                      <div className="grid grid-cols-3 gap-3">
                         {roles.map(r => (
                           <button
                             key={r.value}
                             type="button"
                             onClick={() => setSelectedRole(r.value)}
-                            className={`geo-card p-3 text-left transition-all ${
+                            className={`geo-card p-3 text-center transition-all ${
                               selectedRole === r.value ? 'ring-2 ring-primary border-primary' : ''
                             }`}
                           >
-                            <div className="flex items-center gap-2 mb-1">
-                              <span className={selectedRole === r.value ? 'text-primary' : 'text-muted-foreground'}>{r.icon}</span>
-                              <span className="text-sm font-medium">{r.label}</span>
-                            </div>
-                            <p className="text-xs text-muted-foreground">{r.desc}</p>
+                            <span className={`block mx-auto mb-1 ${selectedRole === r.value ? 'text-primary' : 'text-muted-foreground'}`}>{r.icon}</span>
+                            <span className="text-xs font-medium block">{r.label}</span>
                           </button>
                         ))}
                       </div>
+                      {(selectedRole === 'business_owner' || selectedRole === 'delivery_agent') && (
+                        <p className="text-xs text-amber-600 dark:text-amber-400 mt-2 flex items-center gap-1">
+                          <Clock className="h-3 w-3" />
+                          This role requires admin approval after signup
+                        </p>
+                      )}
                     </div>
                   </>
                 )}
