@@ -65,6 +65,7 @@ const App = () => (
         </LocationProvider>
       </AuthProvider>
     </TooltipProvider>
+    </ThemeProvider>
   </QueryClientProvider>
 );
 
