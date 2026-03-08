@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import type { User, Session } from '@supabase/supabase-js';
 
@@ -23,23 +23,33 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-async function fetchUserRole(userId: string): Promise<UserRole> {
-  const { data } = await supabase
-    .from('user_roles')
-    .select('role')
-    .eq('user_id', userId)
-    .limit(1)
-    .single();
-  return (data?.role as UserRole) || 'customer';
+// Quick user from metadata (no DB call)
+function quickAuthUser(supaUser: User): AuthUser {
+  const meta = supaUser.user_metadata || {};
+  return {
+    id: supaUser.id,
+    email: supaUser.email || '',
+    name: meta.full_name || supaUser.email?.split('@')[0] || '',
+    role: (meta.role as UserRole) || 'customer',
+  };
 }
 
-async function fetchProfile(userId: string): Promise<string> {
-  const { data } = await supabase
-    .from('profiles')
-    .select('full_name')
-    .eq('user_id', userId)
-    .single();
-  return data?.full_name || '';
+// Full user with DB role (more accurate, but async)
+async function fullAuthUser(supaUser: User): Promise<AuthUser> {
+  const quick = quickAuthUser(supaUser);
+  try {
+    const [roleRes, profileRes] = await Promise.all([
+      supabase.from('user_roles').select('role').eq('user_id', supaUser.id).limit(1).single(),
+      supabase.from('profiles').select('full_name').eq('user_id', supaUser.id).single(),
+    ]);
+    return {
+      ...quick,
+      role: (roleRes.data?.role as UserRole) || quick.role,
+      name: profileRes.data?.full_name || quick.name,
+    };
+  } catch {
+    return quick;
+  }
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
@@ -47,44 +57,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
 
-  const buildAuthUser = async (supaUser: User): Promise<AuthUser> => {
-    const [role, name] = await Promise.all([
-      fetchUserRole(supaUser.id),
-      fetchProfile(supaUser.id),
-    ]);
-    return {
-      id: supaUser.id,
-      email: supaUser.email || '',
-      name: name || supaUser.email?.split('@')[0] || '',
-      role,
-    };
-  };
+  const handleSession = useCallback(async (newSession: Session | null) => {
+    setSession(newSession);
+    if (newSession?.user) {
+      // Set quick user immediately so UI unblocks
+      const quick = quickAuthUser(newSession.user);
+      setUser(quick);
+      setLoading(false);
+      // Then enhance with DB data
+      const full = await fullAuthUser(newSession.user);
+      setUser(full);
+    } else {
+      setUser(null);
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
+    // IMPORTANT: Set up listener BEFORE checking session
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, session) => {
-        setSession(session);
-        if (session?.user) {
-          const authUser = await buildAuthUser(session.user);
-          setUser(authUser);
-        } else {
-          setUser(null);
-        }
-        setLoading(false);
+        await handleSession(session);
       }
     );
 
     supabase.auth.getSession().then(async ({ data: { session } }) => {
-      setSession(session);
-      if (session?.user) {
-        const authUser = await buildAuthUser(session.user);
-        setUser(authUser);
-      }
-      setLoading(false);
+      await handleSession(session);
     });
 
     return () => subscription.unsubscribe();
-  }, []);
+  }, [handleSession]);
 
   const login = async (email: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email, password });
