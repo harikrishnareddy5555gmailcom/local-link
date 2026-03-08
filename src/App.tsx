@@ -18,6 +18,8 @@ import DeliveryDashboard from "./pages/DeliveryDashboard";
 import AdminDashboard from "./pages/AdminDashboard";
 import NotificationsPage from "./pages/NotificationsPage";
 import NotFound from "./pages/NotFound";
+import ProfilePage from "./pages/ProfilePage";
+import ShopDetailPage from "./pages/ShopDetailPage";
 
 const queryClient = new QueryClient();
 
@@ -34,10 +36,12 @@ const App = () => (
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/auth" element={<AuthPage />} />
                 <Route path="/browse" element={<ProtectedRoute><BrowsePage /></ProtectedRoute>} />
+                <Route path="/shop/:shopId" element={<ProtectedRoute><ShopDetailPage /></ProtectedRoute>} />
                 <Route path="/cart" element={<ProtectedRoute><CartPage /></ProtectedRoute>} />
                 <Route path="/orders" element={<ProtectedRoute><OrdersPage /></ProtectedRoute>} />
                 <Route path="/orders/:orderId" element={<ProtectedRoute><OrderTrackingPage /></ProtectedRoute>} />
                 <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
+                <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
                 <Route path="/business" element={<ProtectedRoute allowedRoles={['business_owner', 'admin']}><BusinessDashboard /></ProtectedRoute>} />
                 <Route path="/delivery" element={<ProtectedRoute allowedRoles={['delivery_agent', 'admin']}><DeliveryDashboard /></ProtectedRoute>} />
                 <Route path="/admin" element={<ProtectedRoute allowedRoles={['admin']}><AdminDashboard /></ProtectedRoute>} />
