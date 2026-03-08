@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth, UserRole } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
-import { MapPin, Store, Truck, Shield, ArrowLeft } from 'lucide-react';
+import { MapPin, Store, Truck, Shield, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
 
 const roles: { value: UserRole; label: string; icon: React.ReactNode; desc: string }[] = [

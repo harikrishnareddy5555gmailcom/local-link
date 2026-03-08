@@ -168,7 +168,7 @@ export default function AdminDashboard() {
                         <td className="p-3 font-medium text-sm">{u.full_name || 'Unnamed'}</td>
                         <td className="p-3 text-sm text-muted-foreground">{u.phone || '—'}</td>
                         <td className="p-3">
-                          <span className="geo-badge-info">{u.user_roles?.[0]?.role || 'customer'}</span>
+                          <span className="geo-badge-info">{u.role || 'customer'}</span>
                         </td>
                         <td className="p-3 text-sm text-muted-foreground">{new Date(u.created_at).toLocaleDateString()}</td>
                       </tr>
