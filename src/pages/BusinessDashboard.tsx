@@ -493,6 +493,28 @@ export default function BusinessDashboard() {
                 <label className="text-sm font-medium block mb-1">Postal Codes (comma-separated)</label>
                 <Input value={shopForm.postal_codes} onChange={e => setShopForm(p => ({ ...p, postal_codes: e.target.value }))} placeholder="500001, 500002" />
               </div>
+
+              {/* Contact & Payment */}
+              <div className="border-t pt-4 mt-2">
+                <h4 className="text-sm font-semibold flex items-center gap-2 mb-3"><Phone className="h-4 w-4 text-primary" /> Contact & Payment</h4>
+                <div className="space-y-3">
+                  <div>
+                    <label className="text-sm font-medium block mb-1">Shop Phone Number</label>
+                    <Input value={shopForm.phone} onChange={e => setShopForm(p => ({ ...p, phone: e.target.value }))} placeholder="+91 9876543210" />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium block mb-1 flex items-center gap-1"><QrCode className="h-3 w-3" /> UPI ID</label>
+                    <Input value={shopForm.upi_id} onChange={e => setShopForm(p => ({ ...p, upi_id: e.target.value }))} placeholder="shopname@upi" />
+                    <p className="text-xs text-muted-foreground mt-0.5">Customers can pay using this UPI ID</p>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium block mb-1 flex items-center gap-1"><QrCode className="h-3 w-3" /> UPI QR Code URL</label>
+                    <Input value={shopForm.upi_qr_url} onChange={e => setShopForm(p => ({ ...p, upi_qr_url: e.target.value }))} placeholder="https://... (link to your QR code image)" />
+                    <p className="text-xs text-muted-foreground mt-0.5">Upload your QR code image and paste the link here</p>
+                  </div>
+                </div>
+              </div>
+
               <Button variant="hero" onClick={saveShopSettings}>Save Changes</Button>
             </div>
           </div>
