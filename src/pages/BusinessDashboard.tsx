@@ -161,7 +161,10 @@ export default function BusinessDashboard() {
       delivery_radius_km: parseFloat(shopForm.delivery_radius_km),
       opening_time: shopForm.opening_time, closing_time: shopForm.closing_time,
       postal_codes: shopForm.postal_codes.split(',').map(s => s.trim()).filter(Boolean),
-    }).eq('id', shop.id);
+      upi_id: shopForm.upi_id || null,
+      upi_qr_url: shopForm.upi_qr_url || null,
+      phone: shopForm.phone || null,
+    } as any).eq('id', shop.id);
     if (error) { toast.error(error.message); return; }
     toast.success('Settings saved!');
   };
