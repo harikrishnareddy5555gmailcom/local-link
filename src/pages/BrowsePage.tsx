@@ -97,7 +97,7 @@ export default function BrowsePage() {
             className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
             <MapPin className="h-4 w-4 text-primary" />
-            <span className="max-w-[200px] truncate">{location ? `${location.lat.toFixed(3)}, ${location.lng.toFixed(3)}` : 'Set location'}</span>
+            <span className="max-w-[200px] truncate">{address || (location ? `${location.lat.toFixed(3)}, ${location.lng.toFixed(3)}` : 'Set location')}</span>
           </button>
         </div>
 
