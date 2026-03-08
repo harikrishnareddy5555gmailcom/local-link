@@ -29,10 +29,10 @@ export interface Product {
   id: string;
   shop_id: string;
   name: string;
-  description: string;
+  description?: string | null;
   price: number;
-  image_url?: string;
-  category: string;
+  image_url?: string | null;
+  category_id?: string | null;
   is_available: boolean;
   stock: number;
 }
