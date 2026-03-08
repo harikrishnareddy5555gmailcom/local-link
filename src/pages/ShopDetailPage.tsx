@@ -179,15 +179,24 @@ export default function ShopDetailPage() {
               return (
                 <div key={product.id} className="geo-card p-4">
                   <div className="flex justify-between items-start">
-                    <div className="flex-1">
-                      <h3 className="font-medium">{product.name}</h3>
-                      {product.description && (
-                        <p className="text-sm text-muted-foreground mt-0.5">{product.description}</p>
+                    <div className="flex gap-3 flex-1">
+                      {product.image_url ? (
+                        <img src={product.image_url} alt={product.name} className="h-16 w-16 rounded-lg object-cover flex-shrink-0" />
+                      ) : (
+                        <div className="h-16 w-16 rounded-lg bg-secondary flex items-center justify-center flex-shrink-0">
+                          <MapPin className="h-5 w-5 text-muted-foreground/30" />
+                        </div>
                       )}
-                      <p className="text-lg font-display font-bold text-primary mt-1">₹{product.price}</p>
-                      {product.stock < 10 && (
-                        <span className="geo-badge-warning text-xs">Only {product.stock} left</span>
-                      )}
+                      <div>
+                        <h3 className="font-medium">{product.name}</h3>
+                        {product.description && (
+                          <p className="text-sm text-muted-foreground mt-0.5">{product.description}</p>
+                        )}
+                        <p className="text-lg font-display font-bold text-primary mt-1">₹{product.price}</p>
+                        {product.stock < 10 && (
+                          <span className="geo-badge-warning text-xs">Only {product.stock} left</span>
+                        )}
+                      </div>
                     </div>
                     <div className="ml-3">
                       {cartItem ? (
