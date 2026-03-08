@@ -89,6 +89,7 @@ export default function OrdersPage() {
         name: item.product_name,
         description: '',
         price: item.price,
+        category: '',
         is_available: true,
         stock: 99,
       };
