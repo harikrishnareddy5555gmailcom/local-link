@@ -22,13 +22,18 @@ export default function DeliveryDashboard() {
   useEffect(() => {
     if (!user) return;
     const fetchDeliveries = async () => {
-      const { data } = await supabase
-        .from('deliveries')
-        .select('*, orders(*, order_items(*))')
-        .eq('agent_id', user.id)
-        .order('created_at', { ascending: false });
-      setDeliveries(data || []);
-      setLoading(false);
+      try {
+        const { data } = await supabase
+          .from('deliveries')
+          .select('*, orders(*, order_items(*))')
+          .eq('agent_id', user.id)
+          .order('created_at', { ascending: false });
+        setDeliveries(data || []);
+      } catch (err) {
+        console.error('Delivery fetchData error:', err);
+      } finally {
+        setLoading(false);
+      }
     };
     fetchDeliveries();
 

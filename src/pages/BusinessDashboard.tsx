@@ -32,27 +32,32 @@ export default function BusinessDashboard() {
   useEffect(() => {
     if (!user) return;
     const fetchData = async () => {
-      const { data: shopData } = await supabase
-        .from('shops').select('*').eq('owner_id', user.id).limit(1).single();
-      
-      if (shopData) {
-        setShop(shopData);
-        setShopForm({
-          name: shopData.name, description: shopData.description || '',
-          delivery_radius_km: String(shopData.delivery_radius_km),
-          opening_time: shopData.opening_time, closing_time: shopData.closing_time,
-          postal_codes: (shopData.postal_codes || []).join(', '),
-        });
-        const [prodsRes, ordsRes, offsRes] = await Promise.all([
-          supabase.from('products').select('*').eq('shop_id', shopData.id),
-          supabase.from('orders').select('*, order_items(*)').eq('shop_id', shopData.id).order('created_at', { ascending: false }),
-          supabase.from('offers').select('*').eq('shop_id', shopData.id),
-        ]);
-        setProducts(prodsRes.data || []);
-        setOrders(ordsRes.data || []);
-        setOffers(offsRes.data || []);
+      try {
+        const { data: shopData } = await supabase
+          .from('shops').select('*').eq('owner_id', user.id).limit(1).single();
+        
+        if (shopData) {
+          setShop(shopData);
+          setShopForm({
+            name: shopData.name, description: shopData.description || '',
+            delivery_radius_km: String(shopData.delivery_radius_km),
+            opening_time: shopData.opening_time, closing_time: shopData.closing_time,
+            postal_codes: (shopData.postal_codes || []).join(', '),
+          });
+          const [prodsRes, ordsRes, offsRes] = await Promise.all([
+            supabase.from('products').select('*').eq('shop_id', shopData.id),
+            supabase.from('orders').select('*, order_items(*)').eq('shop_id', shopData.id).order('created_at', { ascending: false }),
+            supabase.from('offers').select('*').eq('shop_id', shopData.id),
+          ]);
+          setProducts(prodsRes.data || []);
+          setOrders(ordsRes.data || []);
+          setOffers(offsRes.data || []);
+        }
+      } catch (err) {
+        console.error('Business fetchData error:', err);
+      } finally {
+        setLoading(false);
       }
-      setLoading(false);
     };
     fetchData();
   }, [user]);
