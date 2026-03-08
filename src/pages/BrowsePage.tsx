@@ -2,7 +2,7 @@ import { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { mockShops, mockProducts, mockOffers } from '@/lib/mock-data';
 import { haversineDistance } from '@/lib/location';
-import { useLocation as useLocationCtx } from '@/contexts/AuthContext';
+import { useLocationCtx } from '@/contexts/LocationContext';
 import { useCart } from '@/contexts/CartContext';
 import { LocationPicker } from '@/components/LocationPicker';
 import { Button } from '@/components/ui/button';

@@ -3,35 +3,61 @@ import { useNavigate } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { useAuth } from '@/contexts/AuthContext';
-import { UserRole } from '@/lib/types';
+import { useAuth, UserRole } from '@/contexts/AuthContext';
 import { MapPin, Store, Truck, Shield } from 'lucide-react';
+import { toast } from 'sonner';
 
 const roles: { value: UserRole; label: string; icon: React.ReactNode; desc: string }[] = [
-  { value: 'CUSTOMER', label: 'Customer', icon: <MapPin className="h-5 w-5" />, desc: 'Order & get delivery' },
-  { value: 'BUSINESS_OWNER', label: 'Business Owner', icon: <Store className="h-5 w-5" />, desc: 'Manage your shop' },
-  { value: 'DELIVERY_AGENT', label: 'Delivery Agent', icon: <Truck className="h-5 w-5" />, desc: 'Deliver orders' },
-  { value: 'ADMIN', label: 'Admin', icon: <Shield className="h-5 w-5" />, desc: 'Platform management' },
+  { value: 'customer', label: 'Customer', icon: <MapPin className="h-5 w-5" />, desc: 'Order & get delivery' },
+  { value: 'business_owner', label: 'Business Owner', icon: <Store className="h-5 w-5" />, desc: 'Manage your shop' },
+  { value: 'delivery_agent', label: 'Delivery Agent', icon: <Truck className="h-5 w-5" />, desc: 'Deliver orders' },
+  { value: 'admin', label: 'Admin', icon: <Shield className="h-5 w-5" />, desc: 'Platform management' },
 ];
+
+const roleRoutes: Record<UserRole, string> = {
+  customer: '/browse',
+  business_owner: '/business',
+  delivery_agent: '/delivery',
+  admin: '/admin',
+};
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [selectedRole, setSelectedRole] = useState<UserRole>('CUSTOMER');
-  const { login } = useAuth();
+  const [name, setName] = useState('');
+  const [selectedRole, setSelectedRole] = useState<UserRole>('customer');
+  const [submitting, setSubmitting] = useState(false);
+  const { login, signup, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // Redirect if already authenticated
+  if (isAuthenticated && user) {
+    navigate(roleRoutes[user.role]);
+    return null;
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    login(email, password, selectedRole);
-    const routes: Record<UserRole, string> = {
-      CUSTOMER: '/browse',
-      BUSINESS_OWNER: '/business',
-      DELIVERY_AGENT: '/delivery',
-      ADMIN: '/admin',
-    };
-    navigate(routes[selectedRole]);
+    setSubmitting(true);
+    try {
+      if (isLogin) {
+        const { error } = await login(email, password);
+        if (error) {
+          toast.error(error);
+        }
+        // Auth state change will redirect via the effect
+      } else {
+        const { error } = await signup(email, password, name, selectedRole);
+        if (error) {
+          toast.error(error);
+        } else {
+          toast.success('Account created! Please check your email to verify.');
+        }
+      }
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -40,7 +66,7 @@ export default function AuthPage() {
       <div className="hidden lg:flex lg:w-1/2 items-center justify-center p-12" style={{ background: 'var(--gradient-hero)' }}>
         <div className="max-w-md text-center">
           <div className="inline-flex items-center gap-2 mb-8">
-            <MapPin className="h-10 w-10 text-primary" style={{ color: 'hsl(152, 58%, 48%)' }} />
+            <MapPin className="h-10 w-10" style={{ color: 'hsl(152, 58%, 48%)' }} />
             <span className="text-4xl font-display font-bold" style={{ color: 'hsl(0, 0%, 100%)' }}>GeoServe</span>
           </div>
           <p className="text-lg" style={{ color: 'hsl(210, 14%, 83%)' }}>
@@ -64,67 +90,48 @@ export default function AuthPage() {
             <p className="text-muted-foreground mt-1">{isLogin ? 'Sign in to continue' : 'Get started with GeoServe'}</p>
           </div>
 
-          {!isLogin && (
-            <div>
-              <Label className="text-sm font-medium mb-3 block">I am a</Label>
-              <div className="grid grid-cols-2 gap-3">
-                {roles.map(r => (
-                  <button
-                    key={r.value}
-                    type="button"
-                    onClick={() => setSelectedRole(r.value)}
-                    className={`geo-card p-3 text-left transition-all ${
-                      selectedRole === r.value
-                        ? 'ring-2 ring-primary border-primary'
-                        : ''
-                    }`}
-                  >
-                    <div className="flex items-center gap-2 mb-1">
-                      <span className={selectedRole === r.value ? 'text-primary' : 'text-muted-foreground'}>{r.icon}</span>
-                      <span className="text-sm font-medium">{r.label}</span>
-                    </div>
-                    <p className="text-xs text-muted-foreground">{r.desc}</p>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
           <form onSubmit={handleSubmit} className="space-y-4">
+            {!isLogin && (
+              <>
+                <div>
+                  <Label htmlFor="name">Full Name</Label>
+                  <Input id="name" value={name} onChange={e => setName(e.target.value)} placeholder="Your name" required />
+                </div>
+                <div>
+                  <Label className="text-sm font-medium mb-3 block">I am a</Label>
+                  <div className="grid grid-cols-2 gap-3">
+                    {roles.map(r => (
+                      <button
+                        key={r.value}
+                        type="button"
+                        onClick={() => setSelectedRole(r.value)}
+                        className={`geo-card p-3 text-left transition-all ${
+                          selectedRole === r.value ? 'ring-2 ring-primary border-primary' : ''
+                        }`}
+                      >
+                        <div className="flex items-center gap-2 mb-1">
+                          <span className={selectedRole === r.value ? 'text-primary' : 'text-muted-foreground'}>{r.icon}</span>
+                          <span className="text-sm font-medium">{r.label}</span>
+                        </div>
+                        <p className="text-xs text-muted-foreground">{r.desc}</p>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
+
             <div>
               <Label htmlFor="email">Email</Label>
               <Input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
             </div>
             <div>
               <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required />
+              <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required minLength={6} />
             </div>
 
-            {isLogin && (
-              <div>
-                <Label className="text-sm font-medium mb-3 block">Login as</Label>
-                <div className="grid grid-cols-2 gap-2">
-                  {roles.map(r => (
-                    <button
-                      key={r.value}
-                      type="button"
-                      onClick={() => setSelectedRole(r.value)}
-                      className={`flex items-center gap-2 p-2 rounded-md text-sm border transition-all ${
-                        selectedRole === r.value
-                          ? 'border-primary bg-primary/5 text-primary font-medium'
-                          : 'border-border text-muted-foreground hover:bg-secondary'
-                      }`}
-                    >
-                      {r.icon}
-                      {r.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <Button type="submit" variant="hero" size="lg" className="w-full">
-              {isLogin ? 'Sign In' : 'Create Account'}
+            <Button type="submit" variant="hero" size="lg" className="w-full" disabled={submitting}>
+              {submitting ? 'Please wait...' : isLogin ? 'Sign In' : 'Create Account'}
             </Button>
           </form>
 
