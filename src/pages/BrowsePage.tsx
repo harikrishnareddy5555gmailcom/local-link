@@ -245,7 +245,7 @@ export default function BrowsePage() {
             ) : (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {filteredShops.map(shop => (
-                  <button key={shop.id} onClick={() => setSelectedShop(shop.id)} className="geo-card p-5 text-left w-full">
+                  <button key={shop.id} onClick={() => navigate(`/shop/${shop.id}`)} className="geo-card p-5 text-left w-full">
                     <div className="flex items-start justify-between">
                       <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center text-lg">
                         {shop.categoryIcon}
