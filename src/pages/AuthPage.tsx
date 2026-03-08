@@ -30,6 +30,7 @@ export default function AuthPage() {
   const [name, setName] = useState('');
   const [selectedRole, setSelectedRole] = useState<UserRole>('customer');
   const [submitting, setSubmitting] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const { login, signup, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
 
