@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   Store, Package, ShoppingBag, BarChart3, Plus, Check, X, Clock,
-  TrendingUp, DollarSign, AlertTriangle, LogOut, Settings, Tag, Bell, Percent, Trash2,
+  TrendingUp, DollarSign, AlertTriangle, LogOut, Settings, Tag, Bell, Percent, Trash2, Image, Upload,
 } from 'lucide-react';
 
 type Tab = 'dashboard' | 'products' | 'orders' | 'offers' | 'settings';
