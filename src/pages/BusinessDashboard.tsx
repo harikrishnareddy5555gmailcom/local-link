@@ -326,19 +326,44 @@ export default function BusinessDashboard() {
                 <Input placeholder="Price" type="number" value={newProduct.price} onChange={e => setNewProduct(p => ({ ...p, price: e.target.value }))} />
               </div>
               <Input placeholder="Description" value={newProduct.description} onChange={e => setNewProduct(p => ({ ...p, description: e.target.value }))} />
-              <div className="flex gap-3">
+              <div className="flex gap-3 items-center">
                 <Input placeholder="Stock" type="number" value={newProduct.stock} onChange={e => setNewProduct(p => ({ ...p, stock: e.target.value }))} className="w-24" />
-                <Button variant="hero" onClick={addProduct}><Plus className="h-4 w-4 mr-1" /> Add</Button>
+                <div className="flex-1">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={e => setProductImage(e.target.files?.[0] || null)}
+                  />
+                  <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} className="w-full">
+                    <Image className="h-3.5 w-3.5 mr-1" />
+                    {productImage ? productImage.name.slice(0, 20) : 'Add Image'}
+                  </Button>
+                </div>
+                <Button variant="hero" onClick={addProduct} disabled={uploadingImage}>
+                  {uploadingImage ? <Upload className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4 mr-1" />}
+                  {uploadingImage ? 'Uploading...' : 'Add'}
+                </Button>
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               {products.map(p => (
                 <div key={p.id} className="geo-card p-4 flex justify-between items-start">
-                  <div>
-                    <h3 className="font-medium">{p.name}</h3>
-                    <p className="text-sm text-muted-foreground">{p.description}</p>
-                    <p className="font-display font-bold text-primary mt-1">₹{p.price}</p>
-                    <span className={`text-xs ${p.stock < 10 ? 'geo-badge-warning' : 'geo-badge-success'}`}>Stock: {p.stock}</span>
+                  <div className="flex gap-3">
+                    {p.image_url ? (
+                      <img src={p.image_url} alt={p.name} className="h-16 w-16 rounded-lg object-cover flex-shrink-0" />
+                    ) : (
+                      <div className="h-16 w-16 rounded-lg bg-secondary flex items-center justify-center flex-shrink-0">
+                        <Package className="h-6 w-6 text-muted-foreground/40" />
+                      </div>
+                    )}
+                    <div>
+                      <h3 className="font-medium">{p.name}</h3>
+                      <p className="text-sm text-muted-foreground">{p.description}</p>
+                      <p className="font-display font-bold text-primary mt-1">₹{p.price}</p>
+                      <span className={`text-xs ${p.stock < 10 ? 'geo-badge-warning' : 'geo-badge-success'}`}>Stock: {p.stock}</span>
+                    </div>
                   </div>
                   <Button variant="ghost" size="icon" className="text-destructive" onClick={() => deleteProduct(p.id)}>
                     <Trash2 className="h-4 w-4" />
