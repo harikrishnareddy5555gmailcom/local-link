@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -7,7 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   Store, Package, ShoppingBag, BarChart3, Plus, Check, X, Clock,
-  TrendingUp, DollarSign, AlertTriangle, LogOut, Settings, Tag, Bell, Percent, Trash2,
+  TrendingUp, DollarSign, AlertTriangle, LogOut, Settings, Tag, Bell, Percent, Trash2, Image, Upload,
 } from 'lucide-react';
 
 type Tab = 'dashboard' | 'products' | 'orders' | 'offers' | 'settings';
@@ -24,6 +24,9 @@ export default function BusinessDashboard() {
 
   // New product form
   const [newProduct, setNewProduct] = useState({ name: '', description: '', price: '', stock: '10' });
+  const [productImage, setProductImage] = useState<File | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   // New offer form
   const [newOffer, setNewOffer] = useState({ title: '', code: '', type: 'percentage' as string, value: '', min_order: '0', valid_days: '30' });
   // Shop settings
@@ -110,8 +113,24 @@ export default function BusinessDashboard() {
     toast.success('Shop created!');
   };
 
+  const uploadProductImage = async (file: File): Promise<string | null> => {
+    const ext = file.name.split('.').pop();
+    const path = `${shop.id}/${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from('product-images').upload(path, file);
+    if (error) { toast.error('Image upload failed: ' + error.message); return null; }
+    const { data: urlData } = supabase.storage.from('product-images').getPublicUrl(path);
+    return urlData.publicUrl;
+  };
+
   const addProduct = async () => {
     if (!shop || !newProduct.name || !newProduct.price) return;
+    setUploadingImage(true);
+    
+    let imageUrl: string | null = null;
+    if (productImage) {
+      imageUrl = await uploadProductImage(productImage);
+    }
+
     const { data, error } = await supabase
       .from('products')
       .insert({
@@ -120,12 +139,16 @@ export default function BusinessDashboard() {
         description: newProduct.description,
         price: parseFloat(newProduct.price),
         stock: parseInt(newProduct.stock) || 10,
+        image_url: imageUrl,
       })
       .select()
       .single();
+    setUploadingImage(false);
     if (error) { toast.error(error.message); return; }
     setProducts(prev => [...prev, data]);
     setNewProduct({ name: '', description: '', price: '', stock: '10' });
+    setProductImage(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
     toast.success('Product added!');
   };
 
@@ -303,19 +326,44 @@ export default function BusinessDashboard() {
                 <Input placeholder="Price" type="number" value={newProduct.price} onChange={e => setNewProduct(p => ({ ...p, price: e.target.value }))} />
               </div>
               <Input placeholder="Description" value={newProduct.description} onChange={e => setNewProduct(p => ({ ...p, description: e.target.value }))} />
-              <div className="flex gap-3">
+              <div className="flex gap-3 items-center">
                 <Input placeholder="Stock" type="number" value={newProduct.stock} onChange={e => setNewProduct(p => ({ ...p, stock: e.target.value }))} className="w-24" />
-                <Button variant="hero" onClick={addProduct}><Plus className="h-4 w-4 mr-1" /> Add</Button>
+                <div className="flex-1">
+                  <input
+                    ref={fileInputRef}
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={e => setProductImage(e.target.files?.[0] || null)}
+                  />
+                  <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} className="w-full">
+                    <Image className="h-3.5 w-3.5 mr-1" />
+                    {productImage ? productImage.name.slice(0, 20) : 'Add Image'}
+                  </Button>
+                </div>
+                <Button variant="hero" onClick={addProduct} disabled={uploadingImage}>
+                  {uploadingImage ? <Upload className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4 mr-1" />}
+                  {uploadingImage ? 'Uploading...' : 'Add'}
+                </Button>
               </div>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               {products.map(p => (
                 <div key={p.id} className="geo-card p-4 flex justify-between items-start">
-                  <div>
-                    <h3 className="font-medium">{p.name}</h3>
-                    <p className="text-sm text-muted-foreground">{p.description}</p>
-                    <p className="font-display font-bold text-primary mt-1">₹{p.price}</p>
-                    <span className={`text-xs ${p.stock < 10 ? 'geo-badge-warning' : 'geo-badge-success'}`}>Stock: {p.stock}</span>
+                  <div className="flex gap-3">
+                    {p.image_url ? (
+                      <img src={p.image_url} alt={p.name} className="h-16 w-16 rounded-lg object-cover flex-shrink-0" />
+                    ) : (
+                      <div className="h-16 w-16 rounded-lg bg-secondary flex items-center justify-center flex-shrink-0">
+                        <Package className="h-6 w-6 text-muted-foreground/40" />
+                      </div>
+                    )}
+                    <div>
+                      <h3 className="font-medium">{p.name}</h3>
+                      <p className="text-sm text-muted-foreground">{p.description}</p>
+                      <p className="font-display font-bold text-primary mt-1">₹{p.price}</p>
+                      <span className={`text-xs ${p.stock < 10 ? 'geo-badge-warning' : 'geo-badge-success'}`}>Stock: {p.stock}</span>
+                    </div>
                   </div>
                   <Button variant="ghost" size="icon" className="text-destructive" onClick={() => deleteProduct(p.id)}>
                     <Trash2 className="h-4 w-4" />
