@@ -32,7 +32,7 @@ export default function OrderTrackingPage() {
       setOrder(data);
       if (data) {
         // Fetch shop info
-        const { data: shopData } = await supabase.from('shops').select('name, phone, upi_id').eq('id', data.shop_id).single();
+        const { data: shopData } = await supabase.from('shops').select('name, phone').eq('id', data.shop_id).single() as { data: any };
         setShop(shopData);
 
         // Fetch delivery info
