@@ -9,6 +9,8 @@ interface AuthUser {
   email: string;
   name: string;
   role: UserRole;
+  isApproved: boolean;
+  phone?: string;
 }
 
 interface AuthContextType {
@@ -16,7 +18,7 @@ interface AuthContextType {
   session: Session | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<{ error?: string }>;
-  signup: (email: string, password: string, name: string, role: UserRole) => Promise<{ error?: string }>;
+  signup: (email: string, password: string, name: string, role: UserRole, phone: string) => Promise<{ error?: string }>;
   logout: () => Promise<void>;
   isAuthenticated: boolean;
 }
@@ -34,13 +36,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
-  const processingRef = useRef(false);
   const lastUserIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
 
-    // Set up auth state listener FIRST
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
       async (_event, newSession) => {
         if (cancelled) return;
@@ -56,41 +56,41 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         const supaUser = newSession.user;
         
-        // Skip if we already processed this exact user
         if (lastUserIdRef.current === supaUser.id && user) {
           setLoading(false);
           return;
         }
 
-        // Immediately set user from JWT metadata (non-blocking)
         const meta = supaUser.user_metadata || {};
         const quickUser: AuthUser = {
           id: supaUser.id,
           email: supaUser.email || '',
           name: meta.full_name || supaUser.email?.split('@')[0] || '',
           role: parseRole(meta.role),
+          isApproved: true, // assume true until DB check
         };
         setUser(quickUser);
         setLoading(false);
         lastUserIdRef.current = supaUser.id;
 
-        // Don't make DB calls inside onAuthStateChange to avoid deadlocks
-        // Instead, enhance asynchronously with setTimeout
         setTimeout(async () => {
           if (cancelled) return;
           try {
             const [roleRes, profileRes] = await Promise.all([
               supabase.from('user_roles').select('role').eq('user_id', supaUser.id).limit(1).single(),
-              supabase.from('profiles').select('full_name').eq('user_id', supaUser.id).single(),
+              supabase.from('profiles').select('full_name, phone, is_approved').eq('user_id', supaUser.id).single(),
             ]);
             if (cancelled) return;
             const dbRole = parseRole(roleRes.data?.role);
             const dbName = profileRes.data?.full_name;
+            const isApproved = profileRes.data?.is_approved ?? true;
             setUser({
               id: supaUser.id,
               email: supaUser.email || '',
               name: dbName || quickUser.name,
               role: dbRole || quickUser.role,
+              isApproved,
+              phone: profileRes.data?.phone || '',
             });
           } catch {
             // Keep quick user on error
@@ -99,13 +99,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     );
 
-    // Then get current session
     supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
       if (cancelled) return;
       if (!currentSession) {
         setLoading(false);
       }
-      // onAuthStateChange will handle the session if it exists
     });
 
     return () => {
@@ -115,17 +113,38 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = async (email: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
     if (error) return { error: error.message };
+    
+    // Check approval status
+    if (data.user) {
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('is_approved')
+        .eq('user_id', data.user.id)
+        .single();
+      
+      const { data: roleData } = await supabase
+        .from('user_roles')
+        .select('role')
+        .eq('user_id', data.user.id)
+        .single();
+      
+      const role = roleData?.role;
+      if ((role === 'business_owner' || role === 'delivery_agent') && !profile?.is_approved) {
+        await supabase.auth.signOut();
+        return { error: 'Your account is pending admin approval. Please contact the admin to activate your account.' };
+      }
+    }
     return {};
   };
 
-  const signup = async (email: string, password: string, name: string, role: UserRole) => {
+  const signup = async (email: string, password: string, name: string, role: UserRole, phone: string) => {
     const { error } = await supabase.auth.signUp({
       email,
       password,
       options: {
-        data: { full_name: name, role },
+        data: { full_name: name, role, phone },
         emailRedirectTo: window.location.origin,
       },
     });

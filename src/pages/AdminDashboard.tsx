@@ -7,9 +7,10 @@ import { toast } from 'sonner';
 import {
   Shield, Users, Store, Truck, BarChart3, Package,
   DollarSign, Search, Tag, Trash2, CheckCircle2, XCircle,
+  Phone, Mail, Clock, UserCheck, UserX,
 } from 'lucide-react';
 
-type Tab = 'overview' | 'users' | 'shops' | 'orders' | 'offers';
+type Tab = 'overview' | 'users' | 'pending' | 'shops' | 'orders' | 'offers';
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState<Tab>('overview');
@@ -22,35 +23,34 @@ export default function AdminDashboard() {
   const [deliveries, setDeliveries] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        const [profilesRes, rolesRes, shopsRes, ordersRes, offersRes, deliveriesRes] = await Promise.all([
-          supabase.from('profiles').select('*'),
-          supabase.from('user_roles').select('*'),
-          supabase.from('shops').select('*'),
-          supabase.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(100),
-          supabase.from('offers').select('*'),
-          supabase.from('deliveries').select('*'),
-        ]);
-        const roles = rolesRes.data || [];
-        const profilesWithRoles = (profilesRes.data || []).map(p => ({
-          ...p,
-          role: roles.find(r => r.user_id === p.user_id)?.role || 'customer',
-        }));
-        setUsers(profilesWithRoles);
-        setShops(shopsRes.data || []);
-        setOrders(ordersRes.data || []);
-        setOffers(offersRes.data || []);
-        setDeliveries(deliveriesRes.data || []);
-      } catch (err) {
-        console.error('Admin fetchData error:', err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    fetchData();
-  }, []);
+  const fetchData = async () => {
+    try {
+      const [profilesRes, rolesRes, shopsRes, ordersRes, offersRes, deliveriesRes] = await Promise.all([
+        supabase.from('profiles').select('*'),
+        supabase.from('user_roles').select('*'),
+        supabase.from('shops').select('*'),
+        supabase.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(100),
+        supabase.from('offers').select('*'),
+        supabase.from('deliveries').select('*'),
+      ]);
+      const roles = rolesRes.data || [];
+      const profilesWithRoles = (profilesRes.data || []).map(p => ({
+        ...p,
+        role: roles.find(r => r.user_id === p.user_id)?.role || 'customer',
+      }));
+      setUsers(profilesWithRoles);
+      setShops(shopsRes.data || []);
+      setOrders(ordersRes.data || []);
+      setOffers(offersRes.data || []);
+      setDeliveries(deliveriesRes.data || []);
+    } catch (err) {
+      console.error('Admin fetchData error:', err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => { fetchData(); }, []);
 
   const toggleShopActive = async (shopId: string, isActive: boolean) => {
     await supabase.from('shops').update({ is_active: !isActive }).eq('id', shopId);
@@ -58,8 +58,25 @@ export default function AdminDashboard() {
     toast.success(isActive ? 'Shop deactivated' : 'Shop activated');
   };
 
+  const approveUser = async (userId: string) => {
+    const { error } = await supabase.from('profiles').update({ is_approved: true }).eq('user_id', userId);
+    if (error) { toast.error(error.message); return; }
+    setUsers(prev => prev.map(u => u.user_id === userId ? { ...u, is_approved: true } : u));
+    toast.success('User approved successfully!');
+  };
+
+  const rejectUser = async (userId: string) => {
+    const { error } = await supabase.from('profiles').update({ is_approved: false }).eq('user_id', userId);
+    if (error) { toast.error(error.message); return; }
+    setUsers(prev => prev.map(u => u.user_id === userId ? { ...u, is_approved: false } : u));
+    toast.success('User rejected');
+  };
+
+  const pendingUsers = users.filter(u => !u.is_approved && (u.role === 'business_owner' || u.role === 'delivery_agent'));
+
   const tabs = [
     { id: 'overview' as Tab, label: 'Overview', icon: <BarChart3 className="h-4 w-4" /> },
+    { id: 'pending' as Tab, label: `Pending (${pendingUsers.length})`, icon: <Clock className="h-4 w-4" /> },
     { id: 'users' as Tab, label: 'Users', icon: <Users className="h-4 w-4" /> },
     { id: 'shops' as Tab, label: 'Shops', icon: <Store className="h-4 w-4" /> },
     { id: 'orders' as Tab, label: 'Orders', icon: <Package className="h-4 w-4" /> },
@@ -114,6 +131,20 @@ export default function AdminDashboard() {
                 </div>
               ))}
             </div>
+            {pendingUsers.length > 0 && (
+              <div className="geo-card p-4 border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/20">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-3">
+                    <Clock className="h-5 w-5 text-amber-600" />
+                    <div>
+                      <p className="font-medium text-amber-900 dark:text-amber-200">{pendingUsers.length} users pending approval</p>
+                      <p className="text-sm text-amber-700 dark:text-amber-400">Business owners and delivery agents waiting for activation</p>
+                    </div>
+                  </div>
+                  <Button variant="outline" size="sm" onClick={() => setTab('pending')}>Review</Button>
+                </div>
+              </div>
+            )}
             <div className="grid grid-cols-2 gap-4">
               <div className="geo-card p-4">
                 <span className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center text-primary mb-2"><Truck className="h-5 w-5" /></span>
@@ -146,40 +177,120 @@ export default function AdminDashboard() {
           </div>
         )}
 
+        {tab === 'pending' && (
+          <div className="space-y-4">
+            <h2 className="text-xl font-display font-bold">Pending Approvals ({pendingUsers.length})</h2>
+            {pendingUsers.length === 0 ? (
+              <div className="text-center py-12">
+                <CheckCircle2 className="h-12 w-12 text-primary/30 mx-auto mb-3" />
+                <p className="text-muted-foreground">No pending approvals</p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {pendingUsers.map(u => (
+                  <div key={u.id} className="geo-card p-4">
+                    <div className="flex items-start justify-between">
+                      <div className="space-y-1">
+                        <h3 className="font-medium">{u.full_name || 'Unnamed'}</h3>
+                        <div className="flex items-center gap-3 text-sm text-muted-foreground">
+                          <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{u.user_id?.slice(0, 8)}...</span>
+                          <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{u.phone || 'No phone'}</span>
+                        </div>
+                        <span className="geo-badge-info">{u.role === 'business_owner' ? 'Business Owner' : 'Delivery Agent'}</span>
+                        <p className="text-xs text-muted-foreground">Registered: {new Date(u.created_at).toLocaleDateString()}</p>
+                      </div>
+                      <div className="flex gap-2">
+                        <Button variant="hero" size="sm" onClick={() => approveUser(u.user_id)}>
+                          <UserCheck className="h-3 w-3 mr-1" /> Approve
+                        </Button>
+                        <Button variant="outline" size="sm" onClick={() => rejectUser(u.user_id)} className="text-destructive">
+                          <UserX className="h-3 w-3 mr-1" /> Reject
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
         {tab === 'users' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-xl font-display font-bold">Users ({users.length})</h2>
+              <h2 className="text-xl font-display font-bold">All Users ({users.length})</h2>
               <div className="relative w-64">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input placeholder="Search users..." value={searchQuery} onChange={e => setSearchQuery(e.target.value)} className="pl-10" />
               </div>
             </div>
             <div className="geo-card overflow-hidden">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b bg-secondary/50">
-                    <th className="text-left p-3 text-sm font-medium text-muted-foreground">Name</th>
-                    <th className="text-left p-3 text-sm font-medium text-muted-foreground">Phone</th>
-                    <th className="text-left p-3 text-sm font-medium text-muted-foreground">Role</th>
-                    <th className="text-left p-3 text-sm font-medium text-muted-foreground">Joined</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users
-                    .filter(u => u.full_name?.toLowerCase().includes(searchQuery.toLowerCase()))
-                    .map(u => (
-                      <tr key={u.id} className="border-b last:border-0 hover:bg-secondary/30 transition-colors">
-                        <td className="p-3 font-medium text-sm">{u.full_name || 'Unnamed'}</td>
-                        <td className="p-3 text-sm text-muted-foreground">{u.phone || '—'}</td>
-                        <td className="p-3">
-                          <span className="geo-badge-info">{u.role || 'customer'}</span>
-                        </td>
-                        <td className="p-3 text-sm text-muted-foreground">{new Date(u.created_at).toLocaleDateString()}</td>
-                      </tr>
-                    ))}
-                </tbody>
-              </table>
+              <div className="overflow-x-auto">
+                <table className="w-full">
+                  <thead>
+                    <tr className="border-b bg-secondary/50">
+                      <th className="text-left p-3 text-sm font-medium text-muted-foreground">Name</th>
+                      <th className="text-left p-3 text-sm font-medium text-muted-foreground">Phone</th>
+                      <th className="text-left p-3 text-sm font-medium text-muted-foreground">Role</th>
+                      <th className="text-left p-3 text-sm font-medium text-muted-foreground">Status</th>
+                      <th className="text-left p-3 text-sm font-medium text-muted-foreground">Joined</th>
+                      <th className="text-left p-3 text-sm font-medium text-muted-foreground">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {users
+                      .filter(u => 
+                        u.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                        u.phone?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                        u.role?.toLowerCase().includes(searchQuery.toLowerCase())
+                      )
+                      .map(u => (
+                        <tr key={u.id} className="border-b last:border-0 hover:bg-secondary/30 transition-colors">
+                          <td className="p-3">
+                            <p className="font-medium text-sm">{u.full_name || 'Unnamed'}</p>
+                            <p className="text-xs text-muted-foreground">{u.user_id?.slice(0, 12)}...</p>
+                          </td>
+                          <td className="p-3">
+                            {u.phone ? (
+                              <a href={`tel:${u.phone}`} className="text-sm text-primary hover:underline flex items-center gap-1">
+                                <Phone className="h-3 w-3" />{u.phone}
+                              </a>
+                            ) : (
+                              <span className="text-sm text-muted-foreground">—</span>
+                            )}
+                          </td>
+                          <td className="p-3">
+                            <span className="geo-badge-info text-xs">{u.role || 'customer'}</span>
+                          </td>
+                          <td className="p-3">
+                            {u.is_approved ? (
+                              <span className="geo-badge-success text-xs">Active</span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                                <Clock className="h-3 w-3" /> Pending
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-3 text-sm text-muted-foreground">{new Date(u.created_at).toLocaleDateString()}</td>
+                          <td className="p-3">
+                            {!u.is_approved && (u.role === 'business_owner' || u.role === 'delivery_agent') && (
+                              <div className="flex gap-1">
+                                <Button variant="ghost" size="sm" className="h-7 text-xs" onClick={() => approveUser(u.user_id)}>
+                                  <CheckCircle2 className="h-3 w-3 mr-1 text-primary" /> Approve
+                                </Button>
+                              </div>
+                            )}
+                            {u.is_approved && u.role !== 'admin' && (u.role === 'business_owner' || u.role === 'delivery_agent') && (
+                              <Button variant="ghost" size="sm" className="h-7 text-xs text-destructive" onClick={() => rejectUser(u.user_id)}>
+                                <XCircle className="h-3 w-3 mr-1" /> Deactivate
+                              </Button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
           </div>
         )}
