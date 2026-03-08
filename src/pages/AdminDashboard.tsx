@@ -24,14 +24,20 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     const fetchData = async () => {
-      const [profilesRes, shopsRes, ordersRes, offersRes, deliveriesRes] = await Promise.all([
-        supabase.from('profiles').select('*, user_roles(role)'),
+      const [profilesRes, rolesRes, shopsRes, ordersRes, offersRes, deliveriesRes] = await Promise.all([
+        supabase.from('profiles').select('*'),
+        supabase.from('user_roles').select('*'),
         supabase.from('shops').select('*'),
         supabase.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(100),
         supabase.from('offers').select('*'),
         supabase.from('deliveries').select('*'),
       ]);
-      setUsers(profilesRes.data || []);
+      const roles = rolesRes.data || [];
+      const profilesWithRoles = (profilesRes.data || []).map(p => ({
+        ...p,
+        role: roles.find(r => r.user_id === p.user_id)?.role || 'customer',
+      }));
+      setUsers(profilesWithRoles);
       setShops(shopsRes.data || []);
       setOrders(ordersRes.data || []);
       setOffers(offersRes.data || []);
@@ -162,7 +168,7 @@ export default function AdminDashboard() {
                         <td className="p-3 font-medium text-sm">{u.full_name || 'Unnamed'}</td>
                         <td className="p-3 text-sm text-muted-foreground">{u.phone || '—'}</td>
                         <td className="p-3">
-                          <span className="geo-badge-info">{u.user_roles?.[0]?.role || 'customer'}</span>
+                          <span className="geo-badge-info">{u.role || 'customer'}</span>
                         </td>
                         <td className="p-3 text-sm text-muted-foreground">{new Date(u.created_at).toLocaleDateString()}</td>
                       </tr>
