@@ -150,9 +150,7 @@ export default function BrowsePage() {
                       <div className="flex items-center gap-2 ml-4">
                         {cartItem ? (
                           <div className="flex items-center gap-2">
-                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => {
-                              const { updateQuantity } = useCart();
-                            }}>
+                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => updateQuantity(product.id, cartItem.quantity - 1)}>
                               <Minus className="h-3 w-3" />
                             </Button>
                             <span className="text-sm font-medium w-6 text-center">{cartItem.quantity}</span>
