@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth, UserRole } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
 import { supabase } from '@/integrations/supabase/client';
+import { useTheme } from 'next-themes';
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger,
@@ -10,10 +11,11 @@ import {
 } from '@/components/ui/sidebar';
 import { NavLink } from '@/components/NavLink';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import {
   MapPin, Store, ShoppingBag, Package, BarChart3, Truck, Shield, Users, Tag,
   Settings, Bell, LogOut, User, ShoppingCart, Home, Star, Navigation,
-  DollarSign, ClipboardList, Heart,
+  DollarSign, ClipboardList, Heart, Moon, Sun,
 } from 'lucide-react';
 
 interface NavItem {
