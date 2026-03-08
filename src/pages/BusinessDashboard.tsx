@@ -127,7 +127,13 @@ export default function BusinessDashboard() {
     toast.success(available ? 'Product hidden' : 'Product visible');
   };
 
-  const updateOrderStatus = async (orderId: string, status: string) => {
+  const confirmPayment = async (orderId: string) => {
+    const { error } = await supabase.from('orders').update({ payment_status: 'confirmed' } as any).eq('id', orderId);
+    if (error) { toast.error(error.message); return; }
+    setOrders(prev => prev.map(o => o.id === orderId ? { ...o, payment_status: 'confirmed' } : o));
+    toast.success('Payment confirmed!');
+  };
+
     const { error } = await supabase.from('orders').update({ status: status as any }).eq('id', orderId);
     if (error) { toast.error(error.message); return; }
     setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status } : o));
