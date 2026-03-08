@@ -7,14 +7,14 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   Store, Package, ShoppingBag, BarChart3, Plus, Check, X, Clock,
-  TrendingUp, DollarSign, AlertTriangle, LogOut, Settings, Tag, Bell, Percent, Trash2, Image, Upload,
+  TrendingUp, DollarSign, AlertTriangle, Settings, Tag, Bell, Percent, Trash2, Image, Upload,
 } from 'lucide-react';
 
 type Tab = 'dashboard' | 'products' | 'orders' | 'offers' | 'settings';
 
 export default function BusinessDashboard() {
   const [tab, setTab] = useState<Tab>('dashboard');
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [shop, setShop] = useState<any>(null);
   const [products, setProducts] = useState<any[]>([]);
@@ -22,92 +22,59 @@ export default function BusinessDashboard() {
   const [offers, setOffers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
-  // New product form
   const [newProduct, setNewProduct] = useState({ name: '', description: '', price: '', stock: '10' });
   const [productImage, setProductImage] = useState<File | null>(null);
   const [uploadingImage, setUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  // New offer form
   const [newOffer, setNewOffer] = useState({ title: '', code: '', type: 'percentage' as string, value: '', min_order: '0', valid_days: '30' });
-  // Shop settings
   const [shopForm, setShopForm] = useState({ name: '', description: '', delivery_radius_km: '3', opening_time: '08:00', closing_time: '22:00', postal_codes: '' });
 
   useEffect(() => {
     if (!user) return;
     const fetchData = async () => {
-      // Fetch shop
       const { data: shopData } = await supabase
-        .from('shops')
-        .select('*')
-        .eq('owner_id', user.id)
-        .limit(1)
-        .single();
+        .from('shops').select('*').eq('owner_id', user.id).limit(1).single();
       
       if (shopData) {
         setShop(shopData);
         setShopForm({
-          name: shopData.name,
-          description: shopData.description || '',
+          name: shopData.name, description: shopData.description || '',
           delivery_radius_km: String(shopData.delivery_radius_km),
-          opening_time: shopData.opening_time,
-          closing_time: shopData.closing_time,
+          opening_time: shopData.opening_time, closing_time: shopData.closing_time,
           postal_codes: (shopData.postal_codes || []).join(', '),
         });
-
-        // Fetch products
-        const { data: prods } = await supabase.from('products').select('*').eq('shop_id', shopData.id);
-        setProducts(prods || []);
-
-        // Fetch orders
-        const { data: ords } = await supabase
-          .from('orders')
-          .select('*, order_items(*)')
-          .eq('shop_id', shopData.id)
-          .order('created_at', { ascending: false });
-        setOrders(ords || []);
-
-        // Fetch offers
-        const { data: offs } = await supabase.from('offers').select('*').eq('shop_id', shopData.id);
-        setOffers(offs || []);
+        const [prodsRes, ordsRes, offsRes] = await Promise.all([
+          supabase.from('products').select('*').eq('shop_id', shopData.id),
+          supabase.from('orders').select('*, order_items(*)').eq('shop_id', shopData.id).order('created_at', { ascending: false }),
+          supabase.from('offers').select('*').eq('shop_id', shopData.id),
+        ]);
+        setProducts(prodsRes.data || []);
+        setOrders(ordsRes.data || []);
+        setOffers(offsRes.data || []);
       }
       setLoading(false);
     };
     fetchData();
+  }, [user]);
 
-    // Real-time orders
-    if (shop) {
-      const channel = supabase
-        .channel('business-orders')
-        .on('postgres_changes', {
-          event: 'INSERT',
-          schema: 'public',
-          table: 'orders',
-          filter: `shop_id=eq.${shop.id}`,
-        }, (payload) => {
-          setOrders(prev => [payload.new as any, ...prev]);
-          toast.info('New order received!');
-        })
-        .subscribe();
-      return () => { supabase.removeChannel(channel); };
-    }
-  }, [user, shop?.id]);
+  // Realtime orders
+  useEffect(() => {
+    if (!shop) return;
+    const channel = supabase
+      .channel('business-orders')
+      .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'orders', filter: `shop_id=eq.${shop.id}` },
+        (payload) => { setOrders(prev => [payload.new as any, ...prev]); toast.info('New order received!'); })
+      .subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [shop?.id]);
 
   const createShop = async () => {
     if (!user) return;
-    const { data, error } = await supabase
-      .from('shops')
-      .insert({
-        owner_id: user.id,
-        name: shopForm.name || 'My Shop',
-        description: shopForm.description,
-        lat: 17.385,
-        lng: 78.4867,
-        delivery_radius_km: parseFloat(shopForm.delivery_radius_km) || 3,
-        opening_time: shopForm.opening_time,
-        closing_time: shopForm.closing_time,
-      })
-      .select()
-      .single();
+    const { data, error } = await supabase.from('shops').insert({
+      owner_id: user.id, name: shopForm.name || 'My Shop', description: shopForm.description,
+      lat: 17.385, lng: 78.4867, delivery_radius_km: parseFloat(shopForm.delivery_radius_km) || 3,
+      opening_time: shopForm.opening_time, closing_time: shopForm.closing_time,
+    }).select().single();
     if (error) { toast.error(error.message); return; }
     setShop(data);
     toast.success('Shop created!');
@@ -125,24 +92,12 @@ export default function BusinessDashboard() {
   const addProduct = async () => {
     if (!shop || !newProduct.name || !newProduct.price) return;
     setUploadingImage(true);
-    
     let imageUrl: string | null = null;
-    if (productImage) {
-      imageUrl = await uploadProductImage(productImage);
-    }
-
-    const { data, error } = await supabase
-      .from('products')
-      .insert({
-        shop_id: shop.id,
-        name: newProduct.name,
-        description: newProduct.description,
-        price: parseFloat(newProduct.price),
-        stock: parseInt(newProduct.stock) || 10,
-        image_url: imageUrl,
-      })
-      .select()
-      .single();
+    if (productImage) imageUrl = await uploadProductImage(productImage);
+    const { data, error } = await supabase.from('products').insert({
+      shop_id: shop.id, name: newProduct.name, description: newProduct.description,
+      price: parseFloat(newProduct.price), stock: parseInt(newProduct.stock) || 10, image_url: imageUrl,
+    }).select().single();
     setUploadingImage(false);
     if (error) { toast.error(error.message); return; }
     setProducts(prev => [...prev, data]);
@@ -158,6 +113,12 @@ export default function BusinessDashboard() {
     toast.success('Product removed');
   };
 
+  const toggleProductAvailability = async (id: string, available: boolean) => {
+    await supabase.from('products').update({ is_available: !available }).eq('id', id);
+    setProducts(prev => prev.map(p => p.id === id ? { ...p, is_available: !available } : p));
+    toast.success(available ? 'Product hidden' : 'Product visible');
+  };
+
   const updateOrderStatus = async (orderId: string, status: string) => {
     const { error } = await supabase.from('orders').update({ status: status as any }).eq('id', orderId);
     if (error) { toast.error(error.message); return; }
@@ -169,39 +130,31 @@ export default function BusinessDashboard() {
     if (!shop || !newOffer.title || !newOffer.value) return;
     const validTo = new Date();
     validTo.setDate(validTo.getDate() + parseInt(newOffer.valid_days));
-    
-    const { data, error } = await supabase
-      .from('offers')
-      .insert({
-        shop_id: shop.id,
-        title: newOffer.title,
-        code: newOffer.code || null,
-        type: newOffer.type as any,
-        value: parseFloat(newOffer.value),
-        min_order: parseFloat(newOffer.min_order) || 0,
-        valid_to: validTo.toISOString(),
-      })
-      .select()
-      .single();
+    const { data, error } = await supabase.from('offers').insert({
+      shop_id: shop.id, title: newOffer.title, code: newOffer.code || null,
+      type: newOffer.type as any, value: parseFloat(newOffer.value),
+      min_order: parseFloat(newOffer.min_order) || 0, valid_to: validTo.toISOString(),
+    }).select().single();
     if (error) { toast.error(error.message); return; }
     setOffers(prev => [...prev, data]);
     setNewOffer({ title: '', code: '', type: 'percentage', value: '', min_order: '0', valid_days: '30' });
     toast.success('Offer created!');
   };
 
+  const deleteOffer = async (id: string) => {
+    await supabase.from('offers').delete().eq('id', id);
+    setOffers(prev => prev.filter(o => o.id !== id));
+    toast.success('Offer removed');
+  };
+
   const saveShopSettings = async () => {
     if (!shop) return;
-    const { error } = await supabase
-      .from('shops')
-      .update({
-        name: shopForm.name,
-        description: shopForm.description,
-        delivery_radius_km: parseFloat(shopForm.delivery_radius_km),
-        opening_time: shopForm.opening_time,
-        closing_time: shopForm.closing_time,
-        postal_codes: shopForm.postal_codes.split(',').map(s => s.trim()).filter(Boolean),
-      })
-      .eq('id', shop.id);
+    const { error } = await supabase.from('shops').update({
+      name: shopForm.name, description: shopForm.description,
+      delivery_radius_km: parseFloat(shopForm.delivery_radius_km),
+      opening_time: shopForm.opening_time, closing_time: shopForm.closing_time,
+      postal_codes: shopForm.postal_codes.split(',').map(s => s.trim()).filter(Boolean),
+    }).eq('id', shop.id);
     if (error) { toast.error(error.message); return; }
     toast.success('Settings saved!');
   };
@@ -216,7 +169,7 @@ export default function BusinessDashboard() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="flex items-center justify-center py-20">
         <div className="animate-pulse text-center">
           <Store className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
           <p className="text-muted-foreground text-sm">Loading dashboard...</p>
@@ -227,30 +180,19 @@ export default function BusinessDashboard() {
 
   if (!shop) {
     return (
-      <div className="min-h-screen bg-background">
-        <header className="border-b bg-card sticky top-0 z-50">
-          <div className="container flex items-center justify-between h-14">
-            <div className="flex items-center gap-2">
-              <Store className="h-5 w-5 text-primary" />
-              <span className="font-display font-bold text-lg">GeoServe Business</span>
-            </div>
-            <Button variant="ghost" size="icon" onClick={() => { logout(); navigate('/'); }}><LogOut className="h-4 w-4" /></Button>
+      <div className="p-6 max-w-md mx-auto">
+        <h2 className="text-2xl font-display font-bold mb-2">Create Your Shop</h2>
+        <p className="text-muted-foreground mb-6">Set up your business to start receiving orders</p>
+        <div className="geo-card p-6 space-y-4">
+          <div>
+            <label className="text-sm font-medium block mb-1">Shop Name</label>
+            <Input value={shopForm.name} onChange={e => setShopForm(p => ({ ...p, name: e.target.value }))} placeholder="My Kirana Store" />
           </div>
-        </header>
-        <div className="container max-w-md py-12">
-          <h2 className="text-2xl font-display font-bold mb-2">Create Your Shop</h2>
-          <p className="text-muted-foreground mb-6">Set up your business to start receiving orders</p>
-          <div className="geo-card p-6 space-y-4">
-            <div>
-              <label className="text-sm font-medium block mb-1">Shop Name</label>
-              <Input value={shopForm.name} onChange={e => setShopForm(p => ({ ...p, name: e.target.value }))} placeholder="My Kirana Store" />
-            </div>
-            <div>
-              <label className="text-sm font-medium block mb-1">Description</label>
-              <Input value={shopForm.description} onChange={e => setShopForm(p => ({ ...p, description: e.target.value }))} placeholder="Fresh groceries delivered fast" />
-            </div>
-            <Button variant="hero" className="w-full" onClick={createShop}>Create Shop</Button>
+          <div>
+            <label className="text-sm font-medium block mb-1">Description</label>
+            <Input value={shopForm.description} onChange={e => setShopForm(p => ({ ...p, description: e.target.value }))} placeholder="Fresh groceries delivered fast" />
           </div>
+          <Button variant="hero" className="w-full" onClick={createShop}>Create Shop</Button>
         </div>
       </div>
     );
@@ -261,26 +203,12 @@ export default function BusinessDashboard() {
   const todayRevenue = todayOrders.reduce((s, o) => s + Number(o.total), 0);
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card sticky top-0 z-50">
-        <div className="container flex items-center justify-between h-14">
-          <div className="flex items-center gap-2">
-            <Store className="h-5 w-5 text-primary" />
-            <span className="font-display font-bold text-lg">{shop.name}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" onClick={() => navigate('/notifications')}><Bell className="h-4 w-4" /></Button>
-            <Button variant="ghost" size="icon" onClick={() => { logout(); navigate('/'); }}><LogOut className="h-4 w-4" /></Button>
-          </div>
-        </div>
-      </header>
-
+    <div>
+      {/* Sub-tabs */}
       <div className="border-b bg-card">
-        <div className="container flex gap-1 overflow-x-auto">
+        <div className="flex gap-1 overflow-x-auto px-4">
           {tabs.map(t => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
+            <button key={t.id} onClick={() => setTab(t.id)}
               className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
                 tab === t.id ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
               }`}
@@ -296,9 +224,10 @@ export default function BusinessDashboard() {
         </div>
       </div>
 
-      <div className="container py-6">
+      <div className="p-6">
         {tab === 'dashboard' && (
           <div className="space-y-6">
+            <h2 className="text-xl font-display font-bold">{shop.name} Dashboard</h2>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[
                 { label: "Today's Sales", value: `₹${todayRevenue}`, icon: <DollarSign className="h-5 w-5" /> },
@@ -313,6 +242,25 @@ export default function BusinessDashboard() {
                 </div>
               ))}
             </div>
+
+            {/* Recent orders quick view */}
+            {orders.length > 0 && (
+              <div className="geo-card p-5">
+                <h3 className="font-display font-semibold mb-3">Recent Orders</h3>
+                {orders.slice(0, 5).map(o => (
+                  <div key={o.id} className="flex items-center justify-between py-2 border-b last:border-0">
+                    <div>
+                      <span className="font-mono text-sm">#{o.id.slice(0, 8)}</span>
+                      <span className="text-xs text-muted-foreground ml-2">{new Date(o.created_at).toLocaleString()}</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="geo-badge-info text-xs">{(o.status as string).replace(/_/g, ' ')}</span>
+                      <span className="font-display font-bold">₹{o.total}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -329,13 +277,7 @@ export default function BusinessDashboard() {
               <div className="flex gap-3 items-center">
                 <Input placeholder="Stock" type="number" value={newProduct.stock} onChange={e => setNewProduct(p => ({ ...p, stock: e.target.value }))} className="w-24" />
                 <div className="flex-1">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={e => setProductImage(e.target.files?.[0] || null)}
-                  />
+                  <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={e => setProductImage(e.target.files?.[0] || null)} />
                   <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} className="w-full">
                     <Image className="h-3.5 w-3.5 mr-1" />
                     {productImage ? productImage.name.slice(0, 20) : 'Add Image'}
@@ -349,7 +291,7 @@ export default function BusinessDashboard() {
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
               {products.map(p => (
-                <div key={p.id} className="geo-card p-4 flex justify-between items-start">
+                <div key={p.id} className={`geo-card p-4 flex justify-between items-start ${!p.is_available ? 'opacity-60' : ''}`}>
                   <div className="flex gap-3">
                     {p.image_url ? (
                       <img src={p.image_url} alt={p.name} className="h-16 w-16 rounded-lg object-cover flex-shrink-0" />
@@ -365,9 +307,14 @@ export default function BusinessDashboard() {
                       <span className={`text-xs ${p.stock < 10 ? 'geo-badge-warning' : 'geo-badge-success'}`}>Stock: {p.stock}</span>
                     </div>
                   </div>
-                  <Button variant="ghost" size="icon" className="text-destructive" onClick={() => deleteProduct(p.id)}>
-                    <Trash2 className="h-4 w-4" />
-                  </Button>
+                  <div className="flex flex-col gap-1">
+                    <Button variant="ghost" size="icon" className="h-8 w-8" onClick={() => toggleProductAvailability(p.id, p.is_available)}>
+                      {p.is_available ? <Check className="h-4 w-4 text-primary" /> : <X className="h-4 w-4 text-muted-foreground" />}
+                    </Button>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deleteProduct(p.id)}>
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -430,14 +377,10 @@ export default function BusinessDashboard() {
             <h2 className="text-xl font-display font-bold">Offers & Promotions</h2>
             <div className="geo-card p-4 space-y-3">
               <p className="text-sm font-medium">Create New Offer</p>
-              <Input placeholder="Offer title (e.g. 20% OFF Evening Special)" value={newOffer.title} onChange={e => setNewOffer(p => ({ ...p, title: e.target.value }))} />
+              <Input placeholder="Offer title" value={newOffer.title} onChange={e => setNewOffer(p => ({ ...p, title: e.target.value }))} />
               <div className="grid grid-cols-2 gap-3">
                 <Input placeholder="Coupon code (optional)" value={newOffer.code} onChange={e => setNewOffer(p => ({ ...p, code: e.target.value.toUpperCase() }))} className="font-mono" />
-                <select
-                  className="border rounded-md px-3 py-2 text-sm bg-background"
-                  value={newOffer.type}
-                  onChange={e => setNewOffer(p => ({ ...p, type: e.target.value }))}
-                >
+                <select className="border rounded-md px-3 py-2 text-sm bg-background" value={newOffer.type} onChange={e => setNewOffer(p => ({ ...p, type: e.target.value }))}>
                   <option value="percentage">Percentage %</option>
                   <option value="flat">Flat ₹</option>
                   <option value="free_delivery">Free Delivery</option>
@@ -461,12 +404,16 @@ export default function BusinessDashboard() {
                           {offer.type === 'percentage' ? `${offer.value}% off` : offer.type === 'flat' ? `₹${offer.value} off` : 'Free delivery'}
                         </span>
                         {offer.code && <span className="geo-badge-info font-mono">{offer.code}</span>}
-                        {offer.min_order > 0 && <span className="text-xs text-muted-foreground">Min ₹{offer.min_order}</span>}
                       </div>
                     </div>
-                    <span className={offer.is_active ? 'geo-badge-success' : 'geo-badge-error'}>
-                      {offer.is_active ? 'Active' : 'Inactive'}
-                    </span>
+                    <div className="flex items-center gap-2">
+                      <span className={offer.is_active ? 'geo-badge-success' : 'geo-badge-error'}>
+                        {offer.is_active ? 'Active' : 'Inactive'}
+                      </span>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" onClick={() => deleteOffer(offer.id)}>
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
                 </div>
               ))}

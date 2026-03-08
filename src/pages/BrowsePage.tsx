@@ -8,13 +8,13 @@ import { haversineDistance, LatLng } from '@/lib/location';
 import { LocationPicker } from '@/components/LocationPicker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { MapPin, Search, ShoppingCart, Clock, Tag, Bell, LogOut, User, Package } from 'lucide-react';
+import { MapPin, Search, ShoppingCart, Clock, Tag } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function BrowsePage() {
   const { location, setLocation, setAddress } = useLocationCtx();
   const { itemCount, total } = useCart();
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
   const [showLocationPicker, setShowLocationPicker] = useState(!location);
@@ -22,17 +22,14 @@ export default function BrowsePage() {
   const [offers, setOffers] = useState<any[]>([]);
   const [loadingShops, setLoadingShops] = useState(false);
 
-  // Fetch shops when location changes
   useEffect(() => {
     if (!location) return;
     setLoadingShops(true);
-    
     const fetchShops = async () => {
       const { data } = await supabase
         .from('shops')
         .select('*, shop_categories(name, icon)')
         .eq('is_active', true);
-      
       if (data) {
         const nearby = data
           .map(shop => ({
@@ -50,7 +47,6 @@ export default function BrowsePage() {
     fetchShops();
   }, [location]);
 
-  // Fetch active offers
   useEffect(() => {
     const fetchOffers = async () => {
       const { data } = await supabase
@@ -76,69 +72,31 @@ export default function BrowsePage() {
 
   if (showLocationPicker) {
     return (
-      <div className="min-h-screen bg-background">
-        <header className="border-b bg-card sticky top-0 z-50">
-          <div className="container flex items-center justify-between h-14">
-            <div className="flex items-center gap-2">
-              <MapPin className="h-5 w-5 text-primary" />
-              <span className="font-display font-bold text-lg">GeoServe</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button variant="ghost" size="icon" onClick={() => navigate('/notifications')}><Bell className="h-4 w-4" /></Button>
-              <Button variant="ghost" size="icon" onClick={() => { logout(); navigate('/'); }}><LogOut className="h-4 w-4" /></Button>
-            </div>
-          </div>
-        </header>
-        <div className="container max-w-lg py-8">
-          <h1 className="text-2xl font-display font-bold mb-2">Set Your Location</h1>
-          <p className="text-muted-foreground mb-6">We'll find shops that deliver to you</p>
-          <LocationPicker onLocationSelect={handleLocationSelect} />
-        </div>
+      <div className="p-6 max-w-lg mx-auto">
+        <h1 className="text-2xl font-display font-bold mb-2">Set Your Location</h1>
+        <p className="text-muted-foreground mb-6">We'll find shops that deliver to you</p>
+        <LocationPicker onLocationSelect={handleLocationSelect} />
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card sticky top-0 z-50">
-        <div className="container flex items-center justify-between h-14">
-          <div className="flex items-center gap-2">
-            <MapPin className="h-5 w-5 text-primary" />
-            <span className="font-display font-bold text-lg">GeoServe</span>
-          </div>
-          <div className="flex items-center gap-3">
-            <button
-              onClick={() => setShowLocationPicker(true)}
-              className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <MapPin className="h-3.5 w-3.5 text-primary" />
-              <span className="max-w-[120px] truncate">{location ? `${location.lat.toFixed(3)}, ${location.lng.toFixed(3)}` : 'Set location'}</span>
-            </button>
-            <Button variant="ghost" size="icon" onClick={() => navigate('/notifications')}>
-              <Bell className="h-4 w-4" />
-            </Button>
-            <Button variant="ghost" size="icon" onClick={() => navigate('/orders')}>
-              <Package className="h-4 w-4" />
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => navigate('/cart')} className="relative">
-              <ShoppingCart className="h-4 w-4" />
-              {itemCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">
-                  {itemCount}
-                </span>
-              )}
-            </Button>
-            <Button variant="ghost" size="icon" onClick={() => navigate('/profile')}>
-              <User className="h-4 w-4" />
-            </Button>
-          </div>
+    <div className="pb-20">
+      <div className="p-6">
+        {/* Location bar */}
+        <div className="flex items-center justify-between mb-6">
+          <button
+            onClick={() => setShowLocationPicker(true)}
+            className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <MapPin className="h-4 w-4 text-primary" />
+            <span className="max-w-[200px] truncate">{location ? `${location.lat.toFixed(3)}, ${location.lng.toFixed(3)}` : 'Set location'}</span>
+          </button>
         </div>
-      </header>
 
-      <div className="container py-6">
         {/* Offers */}
         {offers.length > 0 && (
-          <div className="flex gap-3 overflow-x-auto pb-4 mb-6 -mx-4 px-4 scrollbar-hide">
+          <div className="flex gap-3 overflow-x-auto pb-4 mb-6 -mx-2 px-2 scrollbar-hide">
             {offers.map(offer => (
               <div key={offer.id} className="flex-shrink-0 rounded-lg p-4 min-w-[220px]" style={{ background: 'var(--gradient-accent)' }}>
                 <Tag className="h-4 w-4 mb-2" style={{ color: 'hsl(0,0%,100%)' }} />
@@ -210,8 +168,8 @@ export default function BrowsePage() {
       </div>
 
       {itemCount > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 bg-card border-t p-4 z-50">
-          <div className="container flex items-center justify-between">
+        <div className="fixed bottom-0 right-0 left-0 md:left-[--sidebar-width] bg-card border-t p-4 z-30">
+          <div className="flex items-center justify-between max-w-4xl mx-auto">
             <div>
               <span className="font-medium">{itemCount} items</span>
               <span className="text-muted-foreground mx-2">·</span>

@@ -7,6 +7,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { LocationProvider } from "@/contexts/LocationContext";
 import { CartProvider } from "@/contexts/CartContext";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import DashboardLayout from "@/components/DashboardLayout";
 import LandingPage from "./pages/LandingPage";
 import AuthPage from "./pages/AuthPage";
 import BrowsePage from "./pages/BrowsePage";
@@ -24,6 +25,14 @@ import ResetPasswordPage from "./pages/ResetPasswordPage";
 
 const queryClient = new QueryClient();
 
+function ProtectedWithLayout({ children, allowedRoles }: { children: React.ReactNode; allowedRoles?: string[] }) {
+  return (
+    <ProtectedRoute allowedRoles={allowedRoles}>
+      <DashboardLayout>{children}</DashboardLayout>
+    </ProtectedRoute>
+  );
+}
+
 const App = () => (
   <QueryClientProvider client={queryClient}>
     <TooltipProvider>
@@ -37,16 +46,16 @@ const App = () => (
                 <Route path="/" element={<LandingPage />} />
                 <Route path="/auth" element={<AuthPage />} />
                 <Route path="/reset-password" element={<ResetPasswordPage />} />
-                <Route path="/browse" element={<ProtectedRoute><BrowsePage /></ProtectedRoute>} />
-                <Route path="/shop/:shopId" element={<ProtectedRoute><ShopDetailPage /></ProtectedRoute>} />
-                <Route path="/cart" element={<ProtectedRoute><CartPage /></ProtectedRoute>} />
-                <Route path="/orders" element={<ProtectedRoute><OrdersPage /></ProtectedRoute>} />
-                <Route path="/orders/:orderId" element={<ProtectedRoute><OrderTrackingPage /></ProtectedRoute>} />
-                <Route path="/notifications" element={<ProtectedRoute><NotificationsPage /></ProtectedRoute>} />
-                <Route path="/profile" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-                <Route path="/business" element={<ProtectedRoute allowedRoles={['business_owner', 'admin']}><BusinessDashboard /></ProtectedRoute>} />
-                <Route path="/delivery" element={<ProtectedRoute allowedRoles={['delivery_agent', 'admin']}><DeliveryDashboard /></ProtectedRoute>} />
-                <Route path="/admin" element={<ProtectedRoute allowedRoles={['admin']}><AdminDashboard /></ProtectedRoute>} />
+                <Route path="/browse" element={<ProtectedWithLayout><BrowsePage /></ProtectedWithLayout>} />
+                <Route path="/shop/:shopId" element={<ProtectedWithLayout><ShopDetailPage /></ProtectedWithLayout>} />
+                <Route path="/cart" element={<ProtectedWithLayout><CartPage /></ProtectedWithLayout>} />
+                <Route path="/orders" element={<ProtectedWithLayout><OrdersPage /></ProtectedWithLayout>} />
+                <Route path="/orders/:orderId" element={<ProtectedWithLayout><OrderTrackingPage /></ProtectedWithLayout>} />
+                <Route path="/notifications" element={<ProtectedWithLayout><NotificationsPage /></ProtectedWithLayout>} />
+                <Route path="/profile" element={<ProtectedWithLayout><ProfilePage /></ProtectedWithLayout>} />
+                <Route path="/business" element={<ProtectedWithLayout allowedRoles={['business_owner', 'admin']}><BusinessDashboard /></ProtectedWithLayout>} />
+                <Route path="/delivery" element={<ProtectedWithLayout allowedRoles={['delivery_agent', 'admin']}><DeliveryDashboard /></ProtectedWithLayout>} />
+                <Route path="/admin" element={<ProtectedWithLayout allowedRoles={['admin']}><AdminDashboard /></ProtectedWithLayout>} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
             </BrowserRouter>

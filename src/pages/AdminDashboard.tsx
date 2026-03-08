@@ -3,54 +3,64 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAuth } from '@/contexts/AuthContext';
-import { useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 import {
   Shield, Users, Store, Truck, BarChart3, Package,
-  TrendingUp, DollarSign, Activity, LogOut, Search, Settings, Tag, Bell,
+  DollarSign, Search, Tag, Trash2, CheckCircle2, XCircle,
 } from 'lucide-react';
 
-type Tab = 'overview' | 'users' | 'shops' | 'agents' | 'offers' | 'settings';
+type Tab = 'overview' | 'users' | 'shops' | 'orders' | 'offers';
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState<Tab>('overview');
-  const { user, logout } = useAuth();
-  const navigate = useNavigate();
+  const { user } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [users, setUsers] = useState<any[]>([]);
   const [shops, setShops] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [offers, setOffers] = useState<any[]>([]);
+  const [deliveries, setDeliveries] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
-      const [profilesRes, shopsRes, ordersRes, offersRes] = await Promise.all([
+      const [profilesRes, shopsRes, ordersRes, offersRes, deliveriesRes] = await Promise.all([
         supabase.from('profiles').select('*, user_roles(role)'),
         supabase.from('shops').select('*'),
-        supabase.from('orders').select('*').order('created_at', { ascending: false }).limit(100),
+        supabase.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(100),
         supabase.from('offers').select('*'),
+        supabase.from('deliveries').select('*'),
       ]);
       setUsers(profilesRes.data || []);
       setShops(shopsRes.data || []);
       setOrders(ordersRes.data || []);
       setOffers(offersRes.data || []);
+      setDeliveries(deliveriesRes.data || []);
       setLoading(false);
     };
     fetchData();
   }, []);
 
+  const toggleShopActive = async (shopId: string, isActive: boolean) => {
+    await supabase.from('shops').update({ is_active: !isActive }).eq('id', shopId);
+    setShops(prev => prev.map(s => s.id === shopId ? { ...s, is_active: !isActive } : s));
+    toast.success(isActive ? 'Shop deactivated' : 'Shop activated');
+  };
+
   const tabs = [
     { id: 'overview' as Tab, label: 'Overview', icon: <BarChart3 className="h-4 w-4" /> },
     { id: 'users' as Tab, label: 'Users', icon: <Users className="h-4 w-4" /> },
     { id: 'shops' as Tab, label: 'Shops', icon: <Store className="h-4 w-4" /> },
+    { id: 'orders' as Tab, label: 'Orders', icon: <Package className="h-4 w-4" /> },
     { id: 'offers' as Tab, label: 'Offers', icon: <Tag className="h-4 w-4" /> },
   ];
 
   const totalRevenue = orders.reduce((s, o) => s + Number(o.total), 0);
+  const completedDeliveries = deliveries.filter(d => d.status === 'delivered').length;
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="flex items-center justify-center py-20">
         <div className="animate-pulse text-center">
           <Shield className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
           <p className="text-muted-foreground text-sm">Loading admin panel...</p>
@@ -60,26 +70,11 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card sticky top-0 z-50">
-        <div className="container flex items-center justify-between h-14">
-          <div className="flex items-center gap-2">
-            <Shield className="h-5 w-5 text-primary" />
-            <span className="font-display font-bold text-lg">GeoServe Admin</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <Button variant="ghost" size="icon" onClick={() => navigate('/notifications')}><Bell className="h-4 w-4" /></Button>
-            <Button variant="ghost" size="icon" onClick={() => { logout(); navigate('/'); }}><LogOut className="h-4 w-4" /></Button>
-          </div>
-        </div>
-      </header>
-
+    <div>
       <div className="border-b bg-card">
-        <div className="container flex gap-1 overflow-x-auto">
+        <div className="flex gap-1 overflow-x-auto px-4">
           {tabs.map(t => (
-            <button
-              key={t.id}
-              onClick={() => setTab(t.id)}
+            <button key={t.id} onClick={() => setTab(t.id)}
               className={`flex items-center gap-2 px-4 py-3 text-sm font-medium border-b-2 transition-colors whitespace-nowrap ${
                 tab === t.id ? 'border-primary text-primary' : 'border-transparent text-muted-foreground hover:text-foreground'
               }`}
@@ -90,9 +85,10 @@ export default function AdminDashboard() {
         </div>
       </div>
 
-      <div className="container py-6">
+      <div className="p-6">
         {tab === 'overview' && (
           <div className="space-y-6">
+            <h2 className="text-xl font-display font-bold">Platform Overview</h2>
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
               {[
                 { label: 'Total Orders', value: String(orders.length), icon: <Package className="h-5 w-5" /> },
@@ -107,10 +103,22 @@ export default function AdminDashboard() {
                 </div>
               ))}
             </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="geo-card p-4">
+                <span className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center text-primary mb-2"><Truck className="h-5 w-5" /></span>
+                <p className="text-2xl font-display font-bold">{completedDeliveries}</p>
+                <p className="text-sm text-muted-foreground">Deliveries Completed</p>
+              </div>
+              <div className="geo-card p-4">
+                <span className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center text-primary mb-2"><Tag className="h-5 w-5" /></span>
+                <p className="text-2xl font-display font-bold">{offers.length}</p>
+                <p className="text-sm text-muted-foreground">Active Offers</p>
+              </div>
+            </div>
 
             <div className="geo-card p-6">
               <h3 className="font-display font-semibold mb-4">Recent Orders</h3>
-              {orders.slice(0, 5).map(order => (
+              {orders.slice(0, 10).map(order => (
                 <div key={order.id} className="flex items-center justify-between py-2 border-b last:border-0">
                   <div>
                     <span className="font-mono text-sm">#{order.id.slice(0, 8)}</span>
@@ -141,6 +149,7 @@ export default function AdminDashboard() {
                 <thead>
                   <tr className="border-b bg-secondary/50">
                     <th className="text-left p-3 text-sm font-medium text-muted-foreground">Name</th>
+                    <th className="text-left p-3 text-sm font-medium text-muted-foreground">Phone</th>
                     <th className="text-left p-3 text-sm font-medium text-muted-foreground">Role</th>
                     <th className="text-left p-3 text-sm font-medium text-muted-foreground">Joined</th>
                   </tr>
@@ -151,10 +160,9 @@ export default function AdminDashboard() {
                     .map(u => (
                       <tr key={u.id} className="border-b last:border-0 hover:bg-secondary/30 transition-colors">
                         <td className="p-3 font-medium text-sm">{u.full_name || 'Unnamed'}</td>
+                        <td className="p-3 text-sm text-muted-foreground">{u.phone || '—'}</td>
                         <td className="p-3">
-                          <span className="geo-badge-info">
-                            {u.user_roles?.[0]?.role || 'customer'}
-                          </span>
+                          <span className="geo-badge-info">{u.user_roles?.[0]?.role || 'customer'}</span>
                         </td>
                         <td className="p-3 text-sm text-muted-foreground">{new Date(u.created_at).toLocaleDateString()}</td>
                       </tr>
@@ -171,23 +179,60 @@ export default function AdminDashboard() {
             <div className="grid gap-4 sm:grid-cols-2">
               {shops.map(shop => (
                 <div key={shop.id} className="geo-card p-4">
-                  <h3 className="font-medium">{shop.name}</h3>
-                  <p className="text-sm text-muted-foreground">{shop.description}</p>
-                  <div className="flex gap-2 mt-2">
-                    <span className={shop.is_active ? 'geo-badge-success' : 'geo-badge-error'}>
-                      {shop.is_active ? 'Active' : 'Inactive'}
-                    </span>
-                    <span className="text-xs text-muted-foreground">{shop.delivery_radius_km} km radius</span>
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <h3 className="font-medium">{shop.name}</h3>
+                      <p className="text-sm text-muted-foreground">{shop.description}</p>
+                      <div className="flex gap-2 mt-2">
+                        <span className={shop.is_active ? 'geo-badge-success' : 'geo-badge-error'}>
+                          {shop.is_active ? 'Active' : 'Inactive'}
+                        </span>
+                        <span className="text-xs text-muted-foreground">{shop.delivery_radius_km} km</span>
+                      </div>
+                    </div>
+                    <Button variant="outline" size="sm" onClick={() => toggleShopActive(shop.id, shop.is_active)}>
+                      {shop.is_active ? <XCircle className="h-3 w-3 mr-1" /> : <CheckCircle2 className="h-3 w-3 mr-1" />}
+                      {shop.is_active ? 'Deactivate' : 'Activate'}
+                    </Button>
                   </div>
                 </div>
               ))}
               {shops.length === 0 && (
                 <div className="col-span-full text-center py-8">
                   <Store className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
-                  <p className="text-sm text-muted-foreground">No shops registered yet</p>
+                  <p className="text-sm text-muted-foreground">No shops yet</p>
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {tab === 'orders' && (
+          <div className="space-y-4">
+            <h2 className="text-xl font-display font-bold">All Orders ({orders.length})</h2>
+            {orders.map(order => (
+              <div key={order.id} className="geo-card p-4">
+                <div className="flex items-center justify-between mb-2">
+                  <div>
+                    <span className="font-mono text-sm">#{order.id.slice(0, 8)}</span>
+                    <span className="text-xs text-muted-foreground ml-2">{new Date(order.created_at).toLocaleString()}</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span className="geo-badge-info text-xs">{(order.status as string).replace(/_/g, ' ')}</span>
+                    <span className="font-display font-bold">₹{order.total}</span>
+                  </div>
+                </div>
+                {order.order_items?.map((item: any) => (
+                  <div key={item.id} className="text-sm text-muted-foreground">{item.product_name} × {item.quantity}</div>
+                ))}
+              </div>
+            ))}
+            {orders.length === 0 && (
+              <div className="text-center py-12">
+                <Package className="h-12 w-12 text-muted-foreground/30 mx-auto mb-3" />
+                <p className="text-muted-foreground">No orders yet</p>
+              </div>
+            )}
           </div>
         )}
 
@@ -213,7 +258,7 @@ export default function AdminDashboard() {
             {offers.length === 0 && (
               <div className="text-center py-8">
                 <Tag className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
-                <p className="text-sm text-muted-foreground">No offers created yet</p>
+                <p className="text-sm text-muted-foreground">No offers yet</p>
               </div>
             )}
           </div>
