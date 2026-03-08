@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { useAuth, UserRole } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
 import { supabase } from '@/integrations/supabase/client';
+import { useTheme } from 'next-themes';
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarProvider, SidebarTrigger,
@@ -10,10 +11,11 @@ import {
 } from '@/components/ui/sidebar';
 import { NavLink } from '@/components/NavLink';
 import { Button } from '@/components/ui/button';
+import { Switch } from '@/components/ui/switch';
 import {
   MapPin, Store, ShoppingBag, Package, BarChart3, Truck, Shield, Users, Tag,
   Settings, Bell, LogOut, User, ShoppingCart, Home, Star, Navigation,
-  DollarSign, ClipboardList, Heart,
+  DollarSign, ClipboardList, Heart, Moon, Sun,
 } from 'lucide-react';
 
 interface NavItem {
@@ -61,6 +63,32 @@ const roleIcons: Record<UserRole, React.ReactNode> = {
   delivery_agent: <Truck className="h-5 w-5" />,
   admin: <Shield className="h-5 w-5" />,
 };
+
+function ThemeToggle() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <div className="flex items-center gap-2 flex-1">
+      <Switch
+        checked={theme === 'dark'}
+        onCheckedChange={(checked) => setTheme(checked ? 'dark' : 'light')}
+        className="data-[state=checked]:bg-sidebar-primary data-[state=unchecked]:bg-sidebar-accent"
+      />
+      <Moon className="h-4 w-4 text-sidebar-foreground/60" />
+    </div>
+  );
+}
+
+function ThemeToggleIcon() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <button
+      onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+      className="text-sidebar-foreground/60 hover:text-sidebar-foreground"
+    >
+      <Moon className="h-4 w-4" />
+    </button>
+  );
+}
 
 function AppSidebar() {
   const { user, logout } = useAuth();
@@ -120,23 +148,30 @@ function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        {/* User section at bottom */}
-        <div className="mt-auto p-4 border-t border-sidebar-border">
-          {!collapsed && (
-            <div className="mb-3">
-              <p className="text-sm font-medium text-sidebar-foreground truncate">{user.name}</p>
-              <p className="text-xs text-sidebar-foreground/60 truncate">{user.email}</p>
-            </div>
-          )}
-          <Button
-            variant="ghost"
-            size={collapsed ? 'icon' : 'sm'}
-            className="w-full text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent"
-            onClick={() => { logout(); navigate('/'); }}
-          >
-            <LogOut className="h-4 w-4" />
-            {!collapsed && <span className="ml-2">Sign Out</span>}
-          </Button>
+        {/* Theme toggle + User section at bottom */}
+        <div className="mt-auto border-t border-sidebar-border">
+          <div className="px-4 py-3 flex items-center gap-2">
+            <Sun className="h-4 w-4 text-sidebar-foreground/60" />
+            {!collapsed && <ThemeToggle />}
+            {collapsed && <ThemeToggleIcon />}
+          </div>
+          <div className="px-4 pb-4">
+            {!collapsed && (
+              <div className="mb-3">
+                <p className="text-sm font-medium text-sidebar-foreground truncate">{user.name}</p>
+                <p className="text-xs text-sidebar-foreground/60 truncate">{user.email}</p>
+              </div>
+            )}
+            <Button
+              variant="ghost"
+              size={collapsed ? 'icon' : 'sm'}
+              className="w-full text-sidebar-foreground/60 hover:text-sidebar-foreground hover:bg-sidebar-accent"
+              onClick={() => { logout(); navigate('/'); }}
+            >
+              <LogOut className="h-4 w-4" />
+              {!collapsed && <span className="ml-2">Sign Out</span>}
+            </Button>
+          </div>
         </div>
       </SidebarContent>
     </Sidebar>
