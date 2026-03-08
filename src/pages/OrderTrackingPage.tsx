@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { MapView } from '@/components/MapView';
-import { ArrowLeft, Package, CheckCircle2, Clock, Truck, MapPin, Store } from 'lucide-react';
+import { ArrowLeft, Package, CheckCircle2, Clock, Truck, MapPin, Store, Phone, CreditCard, QrCode, Banknote } from 'lucide-react';
 
 type OrderStatus = 'ORDER_PLACED' | 'ACCEPTED_BY_BUSINESS' | 'PREPARING' | 'READY_FOR_PICKUP' | 'OUT_FOR_DELIVERY' | 'DELIVERED' | 'CANCELLED';
 
@@ -21,6 +21,8 @@ export default function OrderTrackingPage() {
   const navigate = useNavigate();
   const [order, setOrder] = useState<any>(null);
   const [delivery, setDelivery] = useState<any>(null);
+  const [shop, setShop] = useState<any>(null);
+  const [agentProfile, setAgentProfile] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -29,12 +31,24 @@ export default function OrderTrackingPage() {
       const { data } = await supabase.from('orders').select('*, order_items(*)').eq('id', orderId).single();
       setOrder(data);
       if (data) {
+        // Fetch shop info
+        const { data: shopData } = await supabase.from('shops').select('name, phone, upi_id').eq('id', data.shop_id).single();
+        setShop(shopData);
+
+        // Fetch delivery info
         const { data: del } = await supabase.from('deliveries').select('*').eq('order_id', orderId).single();
         setDelivery(del);
+
+        // Fetch delivery agent profile
+        if (del?.agent_id) {
+          const { data: agentData } = await supabase.from('profiles').select('full_name, phone').eq('user_id', del.agent_id).single();
+          setAgentProfile(agentData);
+        }
       }
       setLoading(false);
     };
     fetchOrder();
+
     const orderChannel = supabase.channel(`order-${orderId}`)
       .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'orders', filter: `id=eq.${orderId}` },
         (payload) => { setOrder((prev: any) => prev ? { ...prev, ...payload.new } : prev); })
@@ -68,6 +82,14 @@ export default function OrderTrackingPage() {
 
   const currentStatusIndex = statusSteps.findIndex(s => s.status === order.status);
 
+  // Build map markers
+  const markers = [
+    { position: { lat: order.delivery_lat, lng: order.delivery_lng }, label: 'Your Location', color: 'hsl(0,72%,51%)' },
+  ];
+  if (delivery?.agent_lat && delivery?.agent_lng) {
+    markers.push({ position: { lat: delivery.agent_lat, lng: delivery.agent_lng }, label: 'Delivery Agent', color: 'hsl(210,92%,54%)' });
+  }
+
   return (
     <div className="p-6 max-w-lg mx-auto space-y-6">
       <div className="flex items-center gap-3">
@@ -78,15 +100,11 @@ export default function OrderTrackingPage() {
       <MapView
         center={{ lat: order.delivery_lat, lng: order.delivery_lng }}
         zoom={14}
-        markers={[
-          { position: { lat: order.delivery_lat, lng: order.delivery_lng }, label: 'Delivery', color: 'hsl(0,72%,51%)' },
-          ...(delivery?.agent_lat && delivery?.agent_lng
-            ? [{ position: { lat: delivery.agent_lat, lng: delivery.agent_lng }, label: 'Agent', color: 'hsl(210,92%,54%)' }]
-            : []),
-        ]}
+        markers={markers}
         className="h-[250px]"
       />
 
+      {/* Status Timeline */}
       <div className="geo-card p-5">
         <h3 className="font-display font-semibold mb-4">Order Status</h3>
         <div className="space-y-0">
@@ -113,6 +131,40 @@ export default function OrderTrackingPage() {
         </div>
       </div>
 
+      {/* Payment Info */}
+      <div className="geo-card p-5">
+        <h3 className="font-display font-semibold mb-3 flex items-center gap-2">
+          <CreditCard className="h-4 w-4 text-primary" /> Payment
+        </h3>
+        <div className="space-y-2 text-sm">
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Method</span>
+            <span className="flex items-center gap-1">
+              {order.payment_method === 'upi' ? <><QrCode className="h-3 w-3" /> UPI</> : <><Banknote className="h-3 w-3" /> Cash on Delivery</>}
+            </span>
+          </div>
+          <div className="flex justify-between">
+            <span className="text-muted-foreground">Status</span>
+            <span className={`text-xs px-2 py-0.5 rounded-full ${
+              order.payment_status === 'paid' ? 'bg-primary/10 text-primary' :
+              order.payment_status === 'confirmed' ? 'bg-primary/10 text-primary' :
+              'bg-accent/10 text-accent-foreground'
+            }`}>
+              {order.payment_status === 'confirmed' ? '✅ Confirmed' :
+               order.payment_status === 'paid' ? '💳 Paid (Awaiting Confirmation)' :
+               '⏳ Pending'}
+            </span>
+          </div>
+          {order.payment_reference && (
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Reference</span>
+              <span className="font-mono text-xs">{order.payment_reference}</span>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Order Details */}
       <div className="geo-card p-5">
         <h3 className="font-display font-semibold mb-3">Order Details</h3>
         <div className="space-y-2 text-sm">
@@ -122,6 +174,7 @@ export default function OrderTrackingPage() {
         </div>
       </div>
 
+      {/* Items */}
       {order.order_items?.length > 0 && (
         <div className="geo-card p-5">
           <h3 className="font-display font-semibold mb-3">Items</h3>
@@ -136,11 +189,42 @@ export default function OrderTrackingPage() {
         </div>
       )}
 
+      {/* Shop Contact */}
+      {shop && (
+        <div className="geo-card p-5">
+          <h3 className="font-display font-semibold mb-3 flex items-center gap-2">
+            <Store className="h-4 w-4 text-primary" /> Shop
+          </h3>
+          <p className="text-sm font-medium">{shop.name}</p>
+          {shop.phone && (
+            <a href={`tel:${shop.phone}`} className="flex items-center gap-2 mt-2 text-sm text-primary hover:underline">
+              <Phone className="h-4 w-4" /> {shop.phone}
+            </a>
+          )}
+        </div>
+      )}
+
+      {/* Delivery Agent Contact */}
       {delivery && (
         <div className="geo-card p-5">
           <h3 className="font-display font-semibold mb-3 flex items-center gap-2"><Truck className="h-4 w-4 text-primary" /> Delivery Agent</h3>
-          <div className="text-sm space-y-1">
+          <div className="text-sm space-y-2">
+            {agentProfile && (
+              <p className="font-medium">{agentProfile.full_name}</p>
+            )}
             <p>Status: <span className="geo-badge-info">{delivery.status.replace(/_/g, ' ')}</span></p>
+            
+            {/* Agent phone */}
+            {(delivery.agent_phone || agentProfile?.phone) && (
+              <a
+                href={`tel:${delivery.agent_phone || agentProfile?.phone}`}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg bg-primary/10 text-primary font-medium hover:bg-primary/20 transition-colors w-fit"
+              >
+                <Phone className="h-4 w-4" />
+                Call Agent: {delivery.agent_phone || agentProfile?.phone}
+              </a>
+            )}
+
             {delivery.picked_up_at && <p className="text-muted-foreground">Picked up: {new Date(delivery.picked_up_at).toLocaleTimeString()}</p>}
             {delivery.delivered_at && <p className="text-muted-foreground">Delivered: {new Date(delivery.delivered_at).toLocaleTimeString()}</p>}
           </div>
