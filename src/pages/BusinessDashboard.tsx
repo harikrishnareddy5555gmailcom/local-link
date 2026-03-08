@@ -113,8 +113,24 @@ export default function BusinessDashboard() {
     toast.success('Shop created!');
   };
 
+  const uploadProductImage = async (file: File): Promise<string | null> => {
+    const ext = file.name.split('.').pop();
+    const path = `${shop.id}/${Date.now()}.${ext}`;
+    const { error } = await supabase.storage.from('product-images').upload(path, file);
+    if (error) { toast.error('Image upload failed: ' + error.message); return null; }
+    const { data: urlData } = supabase.storage.from('product-images').getPublicUrl(path);
+    return urlData.publicUrl;
+  };
+
   const addProduct = async () => {
     if (!shop || !newProduct.name || !newProduct.price) return;
+    setUploadingImage(true);
+    
+    let imageUrl: string | null = null;
+    if (productImage) {
+      imageUrl = await uploadProductImage(productImage);
+    }
+
     const { data, error } = await supabase
       .from('products')
       .insert({
@@ -123,12 +139,16 @@ export default function BusinessDashboard() {
         description: newProduct.description,
         price: parseFloat(newProduct.price),
         stock: parseInt(newProduct.stock) || 10,
+        image_url: imageUrl,
       })
       .select()
       .single();
+    setUploadingImage(false);
     if (error) { toast.error(error.message); return; }
     setProducts(prev => [...prev, data]);
     setNewProduct({ name: '', description: '', price: '', stock: '10' });
+    setProductImage(null);
+    if (fileInputRef.current) fileInputRef.current.value = '';
     toast.success('Product added!');
   };
 
