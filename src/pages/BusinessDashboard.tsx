@@ -38,11 +38,13 @@ export default function BusinessDashboard() {
         
         if (shopData) {
           setShop(shopData);
+          const sd = shopData as any;
           setShopForm({
-            name: shopData.name, description: shopData.description || '',
-            delivery_radius_km: String(shopData.delivery_radius_km),
-            opening_time: shopData.opening_time, closing_time: shopData.closing_time,
-            postal_codes: (shopData.postal_codes || []).join(', '),
+            name: sd.name, description: sd.description || '',
+            delivery_radius_km: String(sd.delivery_radius_km),
+            opening_time: sd.opening_time, closing_time: sd.closing_time,
+            postal_codes: (sd.postal_codes || []).join(', '),
+            upi_id: sd.upi_id || '', upi_qr_url: sd.upi_qr_url || '', phone: sd.phone || '',
           });
           const [prodsRes, ordsRes, offsRes] = await Promise.all([
             supabase.from('products').select('*').eq('shop_id', shopData.id),
