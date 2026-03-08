@@ -12,12 +12,19 @@ import { MapPin, Search, ShoppingCart, Clock, Tag } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function BrowsePage() {
-  const { location, setLocation, setAddress } = useLocationCtx();
+  const { location, setLocation, setAddress, address, savedAddresses, loadingSavedAddresses } = useLocationCtx();
   const { itemCount, total } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
-  const [showLocationPicker, setShowLocationPicker] = useState(!location);
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
+
+  // Show location picker only if no location and no saved addresses loading
+  useEffect(() => {
+    if (!loadingSavedAddresses && !location && savedAddresses.length === 0) {
+      setShowLocationPicker(true);
+    }
+  }, [loadingSavedAddresses, location, savedAddresses.length]);
   const [shops, setShops] = useState<any[]>([]);
   const [offers, setOffers] = useState<any[]>([]);
   const [loadingShops, setLoadingShops] = useState(false);
