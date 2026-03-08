@@ -64,6 +64,32 @@ const roleIcons: Record<UserRole, React.ReactNode> = {
   admin: <Shield className="h-5 w-5" />,
 };
 
+function ThemeToggle() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <div className="flex items-center gap-2 flex-1">
+      <Switch
+        checked={theme === 'dark'}
+        onCheckedChange={(checked) => setTheme(checked ? 'dark' : 'light')}
+        className="data-[state=checked]:bg-sidebar-primary data-[state=unchecked]:bg-sidebar-accent"
+      />
+      <Moon className="h-4 w-4 text-sidebar-foreground/60" />
+    </div>
+  );
+}
+
+function ThemeToggleIcon() {
+  const { theme, setTheme } = useTheme();
+  return (
+    <button
+      onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
+      className="text-sidebar-foreground/60 hover:text-sidebar-foreground"
+    >
+      <Moon className="h-4 w-4" />
+    </button>
+  );
+}
+
 function AppSidebar() {
   const { user, logout } = useAuth();
   const { itemCount } = useCart();
