@@ -393,6 +393,11 @@ export default function BusinessDashboard() {
                       {order.status === 'PREPARING' && (
                         <Button variant="default" size="sm" onClick={() => updateOrderStatus(order.id, 'READY_FOR_PICKUP')}>Ready for Pickup</Button>
                       )}
+                      {(order as any).payment_method === 'upi' && (order as any).payment_status !== 'confirmed' && (
+                        <Button variant="outline" size="sm" className="text-primary border-primary" onClick={() => confirmPayment(order.id)}>
+                          <CheckCircle2 className="h-3 w-3 mr-1" /> Confirm Payment
+                        </Button>
+                      )}
                     </div>
                     <span className="font-display font-bold">₹{order.total}</span>
                   </div>
