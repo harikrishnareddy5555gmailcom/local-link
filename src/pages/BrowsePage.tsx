@@ -144,7 +144,7 @@ export default function BrowsePage() {
                 </span>
               )}
             </Button>
-            <Button variant="ghost" size="icon" onClick={() => { logout(); navigate('/'); }}>
+            <Button variant="ghost" size="icon" onClick={() => navigate('/profile')}>
               <LogOut className="h-4 w-4" />
             </Button>
           </div>
