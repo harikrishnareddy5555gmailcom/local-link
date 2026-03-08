@@ -29,17 +29,17 @@ interface LocationContextType {
 const LocationContext = createContext<LocationContextType | undefined>(undefined);
 
 export function LocationProvider({ children }: { children: React.ReactNode }) {
+  const { user } = useAuth();
   const [location, setLocation] = useState<LatLng | null>(null);
   const [address, setAddress] = useState('');
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([]);
   const [loadingSavedAddresses, setLoadingSavedAddresses] = useState(false);
-
-  // We access auth from a ref to avoid circular dep issues; AuthProvider wraps LocationProvider
-  const authCtx = useAuthSafe();
+  const [autoSelected, setAutoSelected] = useState(false);
 
   const fetchSavedAddresses = useCallback(async () => {
-    if (!authCtx?.user) {
+    if (!user) {
       setSavedAddresses([]);
+      setAutoSelected(false);
       return;
     }
     setLoadingSavedAddresses(true);
@@ -47,9 +47,9 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
       const { data } = await supabase
         .from('saved_addresses')
         .select('*')
-        .eq('user_id', authCtx.user.id)
+        .eq('user_id', user.id)
         .order('is_default', { ascending: false });
-      const addresses = (data || []).map((a: any) => ({
+      const addresses: SavedAddress[] = (data || []).map((a: any) => ({
         id: a.id,
         label: a.label,
         address: a.address,
@@ -59,39 +59,35 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
       }));
       setSavedAddresses(addresses);
 
-      // Auto-select default address if no location set
-      if (!location) {
-        const defaultAddr = addresses.find((a: SavedAddress) => a.is_default);
-        if (defaultAddr) {
-          setLocation({ lat: defaultAddr.lat, lng: defaultAddr.lng });
-          setAddress(defaultAddr.label + ' — ' + defaultAddr.address);
-        } else if (addresses.length > 0) {
-          setLocation({ lat: addresses[0].lat, lng: addresses[0].lng });
-          setAddress(addresses[0].label + ' — ' + addresses[0].address);
-        }
+      // Auto-select default or first address if no location set yet
+      if (!autoSelected && addresses.length > 0) {
+        const defaultAddr = addresses.find(a => a.is_default);
+        const pick = defaultAddr || addresses[0];
+        setLocation({ lat: pick.lat, lng: pick.lng });
+        setAddress(pick.label + ' — ' + pick.address);
+        setAutoSelected(true);
       }
     } catch {
       // silent
     } finally {
       setLoadingSavedAddresses(false);
     }
-  }, [authCtx?.user?.id]);
+  }, [user?.id, autoSelected]);
 
   useEffect(() => {
     fetchSavedAddresses();
   }, [fetchSavedAddresses]);
 
   const addSavedAddress = async (addr: Omit<SavedAddress, 'id'>) => {
-    if (!authCtx?.user) return;
-    // If this is default, unset others
+    if (!user) return;
     if (addr.is_default) {
       await supabase
         .from('saved_addresses')
         .update({ is_default: false })
-        .eq('user_id', authCtx.user.id);
+        .eq('user_id', user.id);
     }
     await supabase.from('saved_addresses').insert({
-      user_id: authCtx.user.id,
+      user_id: user.id,
       label: addr.label,
       address: addr.address,
       lat: addr.lat,
@@ -107,11 +103,11 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
   };
 
   const setDefaultAddress = async (id: string) => {
-    if (!authCtx?.user) return;
+    if (!user) return;
     await supabase
       .from('saved_addresses')
       .update({ is_default: false })
-      .eq('user_id', authCtx.user.id);
+      .eq('user_id', user.id);
     await supabase
       .from('saved_addresses')
       .update({ is_default: true })
@@ -138,17 +134,6 @@ export function LocationProvider({ children }: { children: React.ReactNode }) {
       {children}
     </LocationContext.Provider>
   );
-}
-
-// Safe hook that won't throw if AuthProvider isn't ready
-function useAuthSafe() {
-  try {
-    // eslint-disable-next-line react-hooks/rules-of-hooks
-    const { useAuth: _useAuth } = require('@/contexts/AuthContext');
-    return null; // fallback
-  } catch {
-    return null;
-  }
 }
 
 export function useLocationCtx() {
