@@ -356,7 +356,20 @@ export default function BusinessDashboard() {
                     </div>
                     <span className="geo-badge-warning text-xs">{(order.status as string).replace(/_/g, ' ')}</span>
                   </div>
-                  {order.order_items?.map((item: any) => (
+                  {/* Payment info */}
+                  <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
+                    <span className="flex items-center gap-1">
+                      {(order as any).payment_method === 'upi' ? <><QrCode className="h-3 w-3" /> UPI</> : <><Banknote className="h-3 w-3" /> COD</>}
+                    </span>
+                    {(order as any).payment_method === 'upi' && (
+                      <span className={`px-1.5 py-0.5 rounded text-xs ${(order as any).payment_status === 'confirmed' ? 'bg-primary/10 text-primary' : 'bg-accent/10 text-accent-foreground'}`}>
+                        {(order as any).payment_status === 'confirmed' ? '✅ Confirmed' : '⏳ Pending confirmation'}
+                      </span>
+                    )}
+                    {(order as any).payment_reference && (
+                      <span className="font-mono">Ref: {(order as any).payment_reference}</span>
+                    )}
+                  </div>
                     <div key={item.id} className="flex justify-between text-sm py-0.5">
                       <span>{item.product_name} × {item.quantity}</span>
                       <span>₹{item.price * item.quantity}</span>
