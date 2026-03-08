@@ -1,19 +1,14 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '@/integrations/supabase/client';
-import { useAuth } from '@/contexts/AuthContext';
 import { useCart } from '@/contexts/CartContext';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { toast } from 'sonner';
-import {
-  ArrowLeft, ShoppingCart, MapPin, Clock, Star, Plus, Minus, Tag, Send,
-} from 'lucide-react';
+import { ArrowLeft, ShoppingCart, MapPin, Clock, Star, Plus, Minus, Tag } from 'lucide-react';
 
 export default function ShopDetailPage() {
   const { shopId } = useParams<{ shopId: string }>();
   const navigate = useNavigate();
-  const { user } = useAuth();
   const { addItem, items, updateQuantity, itemCount, total } = useCart();
   const [shop, setShop] = useState<any>(null);
   const [products, setProducts] = useState<any[]>([]);
@@ -22,10 +17,6 @@ export default function ShopDetailPage() {
   const [offers, setOffers] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
-
-  // Review form
-  const [reviewComment, setReviewComment] = useState('');
-  const [reviewRating, setReviewRating] = useState(5);
 
   useEffect(() => {
     if (!shopId) return;
@@ -37,27 +28,18 @@ export default function ShopDetailPage() {
         supabase.from('reviews').select('*, profiles(full_name)').eq('shop_id', shopId).order('created_at', { ascending: false }),
         supabase.from('offers').select('*').eq('shop_id', shopId).eq('is_active', true).gte('valid_to', new Date().toISOString()),
       ]);
-      setShop(shopRes.data);
-      setProducts(prodsRes.data || []);
-      setCategories(catsRes.data || []);
-      setReviews(reviewsRes.data || []);
-      setOffers(offersRes.data || []);
-      setLoading(false);
+      setShop(shopRes.data); setProducts(prodsRes.data || []); setCategories(catsRes.data || []);
+      setReviews(reviewsRes.data || []); setOffers(offersRes.data || []); setLoading(false);
     };
     fetchData();
   }, [shopId]);
 
-  const filteredProducts = selectedCategory
-    ? products.filter(p => p.category_id === selectedCategory)
-    : products;
-
-  const avgRating = reviews.length > 0
-    ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)
-    : null;
+  const filteredProducts = selectedCategory ? products.filter(p => p.category_id === selectedCategory) : products;
+  const avgRating = reviews.length > 0 ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1) : null;
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-background">
+      <div className="flex items-center justify-center py-20">
         <div className="animate-pulse text-center">
           <MapPin className="h-8 w-8 text-muted-foreground/30 mx-auto mb-3" />
           <p className="text-muted-foreground text-sm">Loading shop...</p>
@@ -68,41 +50,23 @@ export default function ShopDetailPage() {
 
   if (!shop) {
     return (
-      <div className="min-h-screen bg-background">
-        <header className="border-b bg-card sticky top-0 z-50">
-          <div className="container flex items-center gap-3 h-14">
-            <Button variant="ghost" size="icon" onClick={() => navigate('/browse')}>
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-            <span className="font-display font-bold text-lg">Shop Not Found</span>
-          </div>
-        </header>
+      <div className="p-6">
+        <div className="flex items-center gap-3 mb-6">
+          <Button variant="ghost" size="icon" onClick={() => navigate('/browse')}><ArrowLeft className="h-4 w-4" /></Button>
+          <span className="font-display font-bold text-lg">Shop Not Found</span>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-background pb-24">
-      <header className="border-b bg-card sticky top-0 z-50">
-        <div className="container flex items-center justify-between h-14">
-          <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={() => navigate('/browse')}>
-              <ArrowLeft className="h-4 w-4" />
-            </Button>
-            <span className="font-display font-bold text-lg">{shop.name}</span>
-          </div>
-          <Button variant="outline" size="sm" onClick={() => navigate('/cart')} className="relative">
-            <ShoppingCart className="h-4 w-4" />
-            {itemCount > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full bg-primary text-primary-foreground text-xs flex items-center justify-center">
-                {itemCount}
-              </span>
-            )}
-          </Button>
+    <div className="pb-24">
+      <div className="p-6 space-y-6">
+        <div className="flex items-center gap-3">
+          <Button variant="ghost" size="icon" onClick={() => navigate('/browse')}><ArrowLeft className="h-4 w-4" /></Button>
+          <span className="font-display font-bold text-lg">{shop.name}</span>
         </div>
-      </header>
 
-      <div className="container py-6 space-y-6">
         {/* Shop Header */}
         <div className="geo-card p-5">
           <div className="flex items-start justify-between">
@@ -116,25 +80,20 @@ export default function ShopDetailPage() {
             </div>
             {avgRating && (
               <div className="flex items-center gap-1 bg-primary/10 text-primary px-2.5 py-1 rounded-lg">
-                <Star className="h-4 w-4 fill-current" />
-                <span className="font-display font-bold">{avgRating}</span>
+                <Star className="h-4 w-4 fill-current" /><span className="font-display font-bold">{avgRating}</span>
                 <span className="text-xs text-muted-foreground">({reviews.length})</span>
               </div>
             )}
           </div>
           <div className="flex items-center gap-4 mt-3 text-sm text-muted-foreground">
-            <span className="flex items-center gap-1">
-              <Clock className="h-3 w-3" /> {shop.opening_time}–{shop.closing_time}
-            </span>
-            <span className="flex items-center gap-1">
-              <MapPin className="h-3 w-3" /> {shop.delivery_radius_km} km radius
-            </span>
+            <span className="flex items-center gap-1"><Clock className="h-3 w-3" /> {shop.opening_time}–{shop.closing_time}</span>
+            <span className="flex items-center gap-1"><MapPin className="h-3 w-3" /> {shop.delivery_radius_km} km</span>
           </div>
         </div>
 
         {/* Offers */}
         {offers.length > 0 && (
-          <div className="flex gap-3 overflow-x-auto pb-1 -mx-4 px-4 scrollbar-hide">
+          <div className="flex gap-3 overflow-x-auto pb-1 -mx-2 px-2 scrollbar-hide">
             {offers.map(offer => (
               <div key={offer.id} className="flex-shrink-0 rounded-lg p-3 min-w-[200px]" style={{ background: 'var(--gradient-accent)' }}>
                 <Tag className="h-3.5 w-3.5 mb-1" style={{ color: 'hsl(0,0%,100%)' }} />
@@ -145,27 +104,14 @@ export default function ShopDetailPage() {
           </div>
         )}
 
-        {/* Category filter */}
+        {/* Categories */}
         {categories.length > 0 && (
-          <div className="flex gap-2 overflow-x-auto pb-1 -mx-4 px-4 scrollbar-hide">
-            <button
-              onClick={() => setSelectedCategory(null)}
-              className={`text-sm px-3 py-1.5 rounded-full whitespace-nowrap border transition-colors ${
-                !selectedCategory ? 'bg-primary text-primary-foreground border-primary' : 'bg-card border-border text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              All
-            </button>
+          <div className="flex gap-2 overflow-x-auto pb-1 -mx-2 px-2 scrollbar-hide">
+            <button onClick={() => setSelectedCategory(null)}
+              className={`text-sm px-3 py-1.5 rounded-full whitespace-nowrap border transition-colors ${!selectedCategory ? 'bg-primary text-primary-foreground border-primary' : 'bg-card border-border text-muted-foreground'}`}>All</button>
             {categories.map(cat => (
-              <button
-                key={cat.id}
-                onClick={() => setSelectedCategory(cat.id)}
-                className={`text-sm px-3 py-1.5 rounded-full whitespace-nowrap border transition-colors ${
-                  selectedCategory === cat.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-card border-border text-muted-foreground hover:text-foreground'
-                }`}
-              >
-                {cat.name}
-              </button>
+              <button key={cat.id} onClick={() => setSelectedCategory(cat.id)}
+                className={`text-sm px-3 py-1.5 rounded-full whitespace-nowrap border transition-colors ${selectedCategory === cat.id ? 'bg-primary text-primary-foreground border-primary' : 'bg-card border-border text-muted-foreground'}`}>{cat.name}</button>
             ))}
           </div>
         )}
@@ -189,49 +135,35 @@ export default function ShopDetailPage() {
                       )}
                       <div>
                         <h3 className="font-medium">{product.name}</h3>
-                        {product.description && (
-                          <p className="text-sm text-muted-foreground mt-0.5">{product.description}</p>
-                        )}
+                        {product.description && <p className="text-sm text-muted-foreground mt-0.5">{product.description}</p>}
                         <p className="text-lg font-display font-bold text-primary mt-1">₹{product.price}</p>
-                        {product.stock < 10 && (
-                          <span className="geo-badge-warning text-xs">Only {product.stock} left</span>
-                        )}
+                        {product.stock < 10 && <span className="geo-badge-warning text-xs">Only {product.stock} left</span>}
                       </div>
                     </div>
                     <div className="ml-3">
                       {cartItem ? (
                         <div className="flex items-center gap-1.5">
-                          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQuantity(product.id, cartItem.quantity - 1)}>
-                            <Minus className="h-3 w-3" />
-                          </Button>
+                          <Button variant="outline" size="icon" className="h-7 w-7" onClick={() => updateQuantity(product.id, cartItem.quantity - 1)}><Minus className="h-3 w-3" /></Button>
                           <span className="text-sm font-medium w-5 text-center">{cartItem.quantity}</span>
-                          <Button variant="default" size="icon" className="h-7 w-7" onClick={() => addItem(product)}>
-                            <Plus className="h-3 w-3" />
-                          </Button>
+                          <Button variant="default" size="icon" className="h-7 w-7" onClick={() => addItem(product)}><Plus className="h-3 w-3" /></Button>
                         </div>
                       ) : (
-                        <Button variant="default" size="sm" onClick={() => addItem(product)}>
-                          <Plus className="h-3 w-3 mr-1" /> Add
-                        </Button>
+                        <Button variant="default" size="sm" onClick={() => addItem(product)}><Plus className="h-3 w-3 mr-1" /> Add</Button>
                       )}
                     </div>
                   </div>
                 </div>
               );
             })}
-            {filteredProducts.length === 0 && (
-              <p className="text-muted-foreground text-center col-span-full py-8">No products available</p>
-            )}
+            {filteredProducts.length === 0 && <p className="text-muted-foreground text-center col-span-full py-8">No products available</p>}
           </div>
         </div>
 
         {/* Reviews */}
         <div>
-          <h2 className="text-lg font-display font-bold mb-3 flex items-center gap-2">
-            <Star className="h-4 w-4 text-primary" /> Reviews ({reviews.length})
-          </h2>
+          <h2 className="text-lg font-display font-bold mb-3 flex items-center gap-2"><Star className="h-4 w-4 text-primary" /> Reviews ({reviews.length})</h2>
           {reviews.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No reviews yet. Be the first to review!</p>
+            <p className="text-sm text-muted-foreground">No reviews yet</p>
           ) : (
             <div className="space-y-3">
               {reviews.map(review => (
@@ -253,18 +185,15 @@ export default function ShopDetailPage() {
         </div>
       </div>
 
-      {/* Cart bar */}
       {itemCount > 0 && (
-        <div className="fixed bottom-0 left-0 right-0 bg-card border-t p-4 z-50">
-          <div className="container flex items-center justify-between">
+        <div className="fixed bottom-0 right-0 left-0 md:left-[--sidebar-width] bg-card border-t p-4 z-30">
+          <div className="flex items-center justify-between max-w-4xl mx-auto">
             <div>
               <span className="font-medium">{itemCount} items</span>
               <span className="text-muted-foreground mx-2">·</span>
               <span className="font-display font-bold text-primary">₹{total}</span>
             </div>
-            <Button variant="hero" onClick={() => navigate('/cart')}>
-              View Cart <ShoppingCart className="h-4 w-4 ml-1" />
-            </Button>
+            <Button variant="hero" onClick={() => navigate('/cart')}>View Cart <ShoppingCart className="h-4 w-4 ml-1" /></Button>
           </div>
         </div>
       )}
