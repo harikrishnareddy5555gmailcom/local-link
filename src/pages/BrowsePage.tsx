@@ -12,12 +12,19 @@ import { MapPin, Search, ShoppingCart, Clock, Tag } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function BrowsePage() {
-  const { location, setLocation, setAddress } = useLocationCtx();
+  const { location, setLocation, setAddress, address, savedAddresses, loadingSavedAddresses } = useLocationCtx();
   const { itemCount, total } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
-  const [showLocationPicker, setShowLocationPicker] = useState(!location);
+  const [showLocationPicker, setShowLocationPicker] = useState(false);
+
+  // Show location picker only if no location and no saved addresses loading
+  useEffect(() => {
+    if (!loadingSavedAddresses && !location && savedAddresses.length === 0) {
+      setShowLocationPicker(true);
+    }
+  }, [loadingSavedAddresses, location, savedAddresses.length]);
   const [shops, setShops] = useState<any[]>([]);
   const [offers, setOffers] = useState<any[]>([]);
   const [loadingShops, setLoadingShops] = useState(false);
@@ -90,7 +97,7 @@ export default function BrowsePage() {
             className="flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
             <MapPin className="h-4 w-4 text-primary" />
-            <span className="max-w-[200px] truncate">{location ? `${location.lat.toFixed(3)}, ${location.lng.toFixed(3)}` : 'Set location'}</span>
+            <span className="max-w-[200px] truncate">{address || (location ? `${location.lat.toFixed(3)}, ${location.lng.toFixed(3)}` : 'Set location')}</span>
           </button>
         </div>
 
