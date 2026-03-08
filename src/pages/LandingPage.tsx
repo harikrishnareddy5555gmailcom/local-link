@@ -35,8 +35,7 @@ export default function LandingPage() {
       <section className="relative overflow-hidden">
         <div className="absolute inset-0 -z-10" style={{ background: 'var(--gradient-hero)' }} />
         <div className="container py-24 md:py-32 text-center">
-          <div className="geo-badge-success mb-6 mx-auto w-fit">🚀 Now serving Hyderabad</div>
-          <h1 className="text-4xl md:text-6xl font-display font-bold max-w-3xl mx-auto leading-tight" style={{ color: 'hsl(0,0%,100%)' }}>
+           <h1 className="text-4xl md:text-6xl font-display font-bold max-w-3xl mx-auto leading-tight" style={{ color: 'hsl(0,0%,100%)' }}>
             Order from local shops,{' '}
             <span style={{ color: 'hsl(152, 58%, 48%)' }}>delivered to your pin</span>
           </h1>
