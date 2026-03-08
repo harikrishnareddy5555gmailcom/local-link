@@ -24,6 +24,9 @@ export default function BusinessDashboard() {
 
   // New product form
   const [newProduct, setNewProduct] = useState({ name: '', description: '', price: '', stock: '10' });
+  const [productImage, setProductImage] = useState<File | null>(null);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   // New offer form
   const [newOffer, setNewOffer] = useState({ title: '', code: '', type: 'percentage' as string, value: '', min_order: '0', valid_days: '30' });
   // Shop settings
