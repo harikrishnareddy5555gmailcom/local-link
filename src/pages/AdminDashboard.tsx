@@ -24,25 +24,30 @@ export default function AdminDashboard() {
 
   useEffect(() => {
     const fetchData = async () => {
-      const [profilesRes, rolesRes, shopsRes, ordersRes, offersRes, deliveriesRes] = await Promise.all([
-        supabase.from('profiles').select('*'),
-        supabase.from('user_roles').select('*'),
-        supabase.from('shops').select('*'),
-        supabase.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(100),
-        supabase.from('offers').select('*'),
-        supabase.from('deliveries').select('*'),
-      ]);
-      const roles = rolesRes.data || [];
-      const profilesWithRoles = (profilesRes.data || []).map(p => ({
-        ...p,
-        role: roles.find(r => r.user_id === p.user_id)?.role || 'customer',
-      }));
-      setUsers(profilesWithRoles);
-      setShops(shopsRes.data || []);
-      setOrders(ordersRes.data || []);
-      setOffers(offersRes.data || []);
-      setDeliveries(deliveriesRes.data || []);
-      setLoading(false);
+      try {
+        const [profilesRes, rolesRes, shopsRes, ordersRes, offersRes, deliveriesRes] = await Promise.all([
+          supabase.from('profiles').select('*'),
+          supabase.from('user_roles').select('*'),
+          supabase.from('shops').select('*'),
+          supabase.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(100),
+          supabase.from('offers').select('*'),
+          supabase.from('deliveries').select('*'),
+        ]);
+        const roles = rolesRes.data || [];
+        const profilesWithRoles = (profilesRes.data || []).map(p => ({
+          ...p,
+          role: roles.find(r => r.user_id === p.user_id)?.role || 'customer',
+        }));
+        setUsers(profilesWithRoles);
+        setShops(shopsRes.data || []);
+        setOrders(ordersRes.data || []);
+        setOffers(offersRes.data || []);
+        setDeliveries(deliveriesRes.data || []);
+      } catch (err) {
+        console.error('Admin fetchData error:', err);
+      } finally {
+        setLoading(false);
+      }
     };
     fetchData();
   }, []);
