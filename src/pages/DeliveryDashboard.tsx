@@ -27,18 +27,18 @@ const mockDeliveries: MockDelivery[] = [
     customerAddress: '123 MG Road, Hyderabad',
     customerLat: 17.386, customerLng: 78.488,
     shopLat: 17.385, shopLng: 78.4867,
-    status: 'picked_up' as const, earning: 35,
+    status: 'picked_up',
+    earning: 35,
   },
   {
     id: 'd2', orderId: 'ord3', shopName: 'Desi Bites Kitchen',
     customerAddress: '456 Tank Bund Road',
     customerLat: 17.392, customerLng: 78.491,
     shopLat: 17.388, shopLng: 78.485,
-    status: 'assigned' as const, earning: 45,
+    status: 'assigned',
+    earning: 45,
   },
 ];
-
-type DeliveryStatus = 'assigned' | 'picked_up' | 'on_the_way' | 'delivered';
 
 export default function DeliveryDashboard() {
   const { user, logout } = useAuth();
