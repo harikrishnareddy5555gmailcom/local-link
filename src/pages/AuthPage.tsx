@@ -1,10 +1,11 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useAuth, UserRole } from '@/contexts/AuthContext';
-import { MapPin, Store, Truck, Shield } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { MapPin, Store, Truck, Shield, ArrowLeft } from 'lucide-react';
 import { toast } from 'sonner';
 
 const roles: { value: UserRole; label: string; icon: React.ReactNode; desc: string }[] = [
@@ -23,6 +24,7 @@ const roleRoutes: Record<UserRole, string> = {
 
 export default function AuthPage() {
   const [isLogin, setIsLogin] = useState(true);
+  const [showForgotPassword, setShowForgotPassword] = useState(false);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
@@ -32,10 +34,11 @@ export default function AuthPage() {
   const navigate = useNavigate();
 
   // Redirect if already authenticated
-  if (isAuthenticated && user) {
-    navigate(roleRoutes[user.role]);
-    return null;
-  }
+  useEffect(() => {
+    if (isAuthenticated && user) {
+      navigate(roleRoutes[user.role], { replace: true });
+    }
+  }, [isAuthenticated, user, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,7 +49,6 @@ export default function AuthPage() {
         if (error) {
           toast.error(error);
         }
-        // Auth state change will redirect via the effect
       } else {
         const { error } = await signup(email, password, name, selectedRole);
         if (error) {
@@ -59,6 +61,21 @@ export default function AuthPage() {
       setSubmitting(false);
     }
   };
+
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!email) { toast.error('Please enter your email'); return; }
+    setSubmitting(true);
+    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      redirectTo: `${window.location.origin}/reset-password`,
+    });
+    setSubmitting(false);
+    if (error) { toast.error(error.message); return; }
+    toast.success('Password reset link sent! Check your email.');
+    setShowForgotPassword(false);
+  };
+
+  if (isAuthenticated && user) return null;
 
   return (
     <div className="min-h-screen flex">
@@ -85,62 +102,92 @@ export default function AuthPage() {
             </div>
           </div>
 
-          <div>
-            <h2 className="text-2xl font-display font-bold">{isLogin ? 'Welcome back' : 'Create account'}</h2>
-            <p className="text-muted-foreground mt-1">{isLogin ? 'Sign in to continue' : 'Get started with GeoServe'}</p>
-          </div>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {!isLogin && (
-              <>
+          {showForgotPassword ? (
+            <>
+              <div>
+                <button onClick={() => setShowForgotPassword(false)} className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground mb-4">
+                  <ArrowLeft className="h-3 w-3" /> Back to login
+                </button>
+                <h2 className="text-2xl font-display font-bold">Reset Password</h2>
+                <p className="text-muted-foreground mt-1">Enter your email and we'll send you a reset link</p>
+              </div>
+              <form onSubmit={handleForgotPassword} className="space-y-4">
                 <div>
-                  <Label htmlFor="name">Full Name</Label>
-                  <Input id="name" value={name} onChange={e => setName(e.target.value)} placeholder="Your name" required />
+                  <Label htmlFor="reset-email">Email</Label>
+                  <Input id="reset-email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
+                </div>
+                <Button type="submit" variant="hero" size="lg" className="w-full" disabled={submitting}>
+                  {submitting ? 'Sending...' : 'Send Reset Link'}
+                </Button>
+              </form>
+            </>
+          ) : (
+            <>
+              <div>
+                <h2 className="text-2xl font-display font-bold">{isLogin ? 'Welcome back' : 'Create account'}</h2>
+                <p className="text-muted-foreground mt-1">{isLogin ? 'Sign in to continue' : 'Get started with GeoServe'}</p>
+              </div>
+
+              <form onSubmit={handleSubmit} className="space-y-4">
+                {!isLogin && (
+                  <>
+                    <div>
+                      <Label htmlFor="name">Full Name</Label>
+                      <Input id="name" value={name} onChange={e => setName(e.target.value)} placeholder="Your name" required />
+                    </div>
+                    <div>
+                      <Label className="text-sm font-medium mb-3 block">I am a</Label>
+                      <div className="grid grid-cols-2 gap-3">
+                        {roles.map(r => (
+                          <button
+                            key={r.value}
+                            type="button"
+                            onClick={() => setSelectedRole(r.value)}
+                            className={`geo-card p-3 text-left transition-all ${
+                              selectedRole === r.value ? 'ring-2 ring-primary border-primary' : ''
+                            }`}
+                          >
+                            <div className="flex items-center gap-2 mb-1">
+                              <span className={selectedRole === r.value ? 'text-primary' : 'text-muted-foreground'}>{r.icon}</span>
+                              <span className="text-sm font-medium">{r.label}</span>
+                            </div>
+                            <p className="text-xs text-muted-foreground">{r.desc}</p>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  </>
+                )}
+
+                <div>
+                  <Label htmlFor="email">Email</Label>
+                  <Input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
                 </div>
                 <div>
-                  <Label className="text-sm font-medium mb-3 block">I am a</Label>
-                  <div className="grid grid-cols-2 gap-3">
-                    {roles.map(r => (
-                      <button
-                        key={r.value}
-                        type="button"
-                        onClick={() => setSelectedRole(r.value)}
-                        className={`geo-card p-3 text-left transition-all ${
-                          selectedRole === r.value ? 'ring-2 ring-primary border-primary' : ''
-                        }`}
-                      >
-                        <div className="flex items-center gap-2 mb-1">
-                          <span className={selectedRole === r.value ? 'text-primary' : 'text-muted-foreground'}>{r.icon}</span>
-                          <span className="text-sm font-medium">{r.label}</span>
-                        </div>
-                        <p className="text-xs text-muted-foreground">{r.desc}</p>
+                  <div className="flex items-center justify-between">
+                    <Label htmlFor="password">Password</Label>
+                    {isLogin && (
+                      <button type="button" onClick={() => setShowForgotPassword(true)} className="text-xs text-primary hover:underline">
+                        Forgot password?
                       </button>
-                    ))}
+                    )}
                   </div>
+                  <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required minLength={6} />
                 </div>
-              </>
-            )}
 
-            <div>
-              <Label htmlFor="email">Email</Label>
-              <Input id="email" type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
-            </div>
-            <div>
-              <Label htmlFor="password">Password</Label>
-              <Input id="password" type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="••••••••" required minLength={6} />
-            </div>
+                <Button type="submit" variant="hero" size="lg" className="w-full" disabled={submitting}>
+                  {submitting ? 'Please wait...' : isLogin ? 'Sign In' : 'Create Account'}
+                </Button>
+              </form>
 
-            <Button type="submit" variant="hero" size="lg" className="w-full" disabled={submitting}>
-              {submitting ? 'Please wait...' : isLogin ? 'Sign In' : 'Create Account'}
-            </Button>
-          </form>
-
-          <p className="text-center text-sm text-muted-foreground">
-            {isLogin ? "Don't have an account?" : 'Already have an account?'}{' '}
-            <button onClick={() => setIsLogin(!isLogin)} className="text-primary font-medium hover:underline">
-              {isLogin ? 'Sign up' : 'Sign in'}
-            </button>
-          </p>
+              <p className="text-center text-sm text-muted-foreground">
+                {isLogin ? "Don't have an account?" : 'Already have an account?'}{' '}
+                <button onClick={() => setIsLogin(!isLogin)} className="text-primary font-medium hover:underline">
+                  {isLogin ? 'Sign up' : 'Sign in'}
+                </button>
+              </p>
+            </>
+          )}
         </div>
       </div>
     </div>

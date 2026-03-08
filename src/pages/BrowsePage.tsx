@@ -4,23 +4,21 @@ import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/contexts/AuthContext';
 import { useLocationCtx } from '@/contexts/LocationContext';
 import { useCart } from '@/contexts/CartContext';
-import { haversineDistance, extractLatLng, LatLng } from '@/lib/location';
+import { haversineDistance, LatLng } from '@/lib/location';
 import { LocationPicker } from '@/components/LocationPicker';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { MapPin, Search, ShoppingCart, Clock, Tag, Plus, Minus, Bell, LogOut } from 'lucide-react';
+import { MapPin, Search, ShoppingCart, Clock, Tag, Bell, LogOut, User, Package } from 'lucide-react';
 import { toast } from 'sonner';
 
 export default function BrowsePage() {
   const { location, setLocation, setAddress } = useLocationCtx();
-  const { addItem, items, itemCount, total, updateQuantity } = useCart();
+  const { itemCount, total } = useCart();
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedShop, setSelectedShop] = useState<string | null>(null);
   const [showLocationPicker, setShowLocationPicker] = useState(!location);
   const [shops, setShops] = useState<any[]>([]);
-  const [products, setProducts] = useState<any[]>([]);
   const [offers, setOffers] = useState<any[]>([]);
   const [loadingShops, setLoadingShops] = useState(false);
 
@@ -51,20 +49,6 @@ export default function BrowsePage() {
     };
     fetchShops();
   }, [location]);
-
-  // Fetch products when shop is selected
-  useEffect(() => {
-    if (!selectedShop) { setProducts([]); return; }
-    const fetchProducts = async () => {
-      const { data } = await supabase
-        .from('products')
-        .select('*')
-        .eq('shop_id', selectedShop)
-        .eq('is_available', true);
-      setProducts(data || []);
-    };
-    fetchProducts();
-  }, [selectedShop]);
 
   // Fetch active offers
   useEffect(() => {
@@ -134,7 +118,7 @@ export default function BrowsePage() {
               <Bell className="h-4 w-4" />
             </Button>
             <Button variant="ghost" size="icon" onClick={() => navigate('/orders')}>
-              <MapPin className="h-4 w-4" />
+              <Package className="h-4 w-4" />
             </Button>
             <Button variant="outline" size="sm" onClick={() => navigate('/cart')} className="relative">
               <ShoppingCart className="h-4 w-4" />
@@ -145,7 +129,7 @@ export default function BrowsePage() {
               )}
             </Button>
             <Button variant="ghost" size="icon" onClick={() => navigate('/profile')}>
-              <LogOut className="h-4 w-4" />
+              <User className="h-4 w-4" />
             </Button>
           </div>
         </div>
@@ -177,103 +161,52 @@ export default function BrowsePage() {
           />
         </div>
 
-        {selectedShop ? (
-          <div>
-            <button onClick={() => setSelectedShop(null)} className="text-sm text-primary hover:underline mb-4 block">
-              ← Back to shops
-            </button>
-            <h2 className="text-xl font-display font-bold mb-4">
-              {shops.find(s => s.id === selectedShop)?.name || 'Shop'}
-            </h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {products.map(product => {
-                const cartItem = items.find(i => i.product.id === product.id);
-                return (
-                  <div key={product.id} className="geo-card p-4">
-                    <div className="flex justify-between items-start">
-                      <div className="flex-1">
-                        <h3 className="font-medium">{product.name}</h3>
-                        <p className="text-sm text-muted-foreground mt-1">{product.description}</p>
-                        <p className="text-lg font-display font-bold text-primary mt-2">₹{product.price}</p>
-                      </div>
-                      <div className="flex items-center gap-2 ml-4">
-                        {cartItem ? (
-                          <div className="flex items-center gap-2">
-                            <Button variant="outline" size="icon" className="h-8 w-8" onClick={() => updateQuantity(product.id, cartItem.quantity - 1)}>
-                              <Minus className="h-3 w-3" />
-                            </Button>
-                            <span className="text-sm font-medium w-6 text-center">{cartItem.quantity}</span>
-                            <Button variant="default" size="icon" className="h-8 w-8" onClick={() => addItem(product)}>
-                              <Plus className="h-3 w-3" />
-                            </Button>
-                          </div>
-                        ) : (
-                          <Button variant="default" size="sm" onClick={() => addItem(product)}>
-                            <Plus className="h-3 w-3 mr-1" /> Add
-                          </Button>
-                        )}
-                      </div>
+        {/* Shops grid */}
+        <div>
+          <h2 className="text-xl font-display font-bold mb-4">
+            {loadingShops ? 'Finding shops...' : `${filteredShops.length} shops near you`}
+          </h2>
+          {loadingShops ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[1, 2, 3].map(i => (
+                <div key={i} className="geo-card p-5 animate-pulse">
+                  <div className="h-10 w-10 rounded-lg bg-secondary mb-3" />
+                  <div className="h-4 bg-secondary rounded w-2/3 mb-2" />
+                  <div className="h-3 bg-secondary rounded w-1/2" />
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {filteredShops.map(shop => (
+                <button key={shop.id} onClick={() => navigate(`/shop/${shop.id}`)} className="geo-card p-5 text-left w-full">
+                  <div className="flex items-start justify-between">
+                    <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center text-lg">
+                      {shop.categoryIcon}
                     </div>
-                    {product.stock < 10 && (
-                      <p className="geo-badge-warning text-xs mt-2">Only {product.stock} left</p>
-                    )}
+                    <span className="geo-badge-info">{shop.categoryName}</span>
                   </div>
-                );
-              })}
-              {products.length === 0 && (
+                  <h3 className="font-display font-semibold mt-3">{shop.name}</h3>
+                  <div className="flex items-center gap-3 mt-2 text-sm text-muted-foreground">
+                    <span className="flex items-center gap-1">
+                      <MapPin className="h-3 w-3" /> {shop.distance.toFixed(1)} km
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <Clock className="h-3 w-3" /> {shop.opening_time}–{shop.closing_time}
+                    </span>
+                  </div>
+                </button>
+              ))}
+              {filteredShops.length === 0 && !loadingShops && (
                 <div className="col-span-full text-center py-12">
-                  <p className="text-muted-foreground">No products available from this shop</p>
+                  <MapPin className="h-12 w-12 text-muted-foreground/30 mx-auto mb-4" />
+                  <p className="text-muted-foreground">No shops found near your location</p>
+                  <Button variant="outline" onClick={() => setShowLocationPicker(true)} className="mt-4">Change Location</Button>
                 </div>
               )}
             </div>
-          </div>
-        ) : (
-          <div>
-            <h2 className="text-xl font-display font-bold mb-4">
-              {loadingShops ? 'Finding shops...' : `${filteredShops.length} shops near you`}
-            </h2>
-            {loadingShops ? (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {[1, 2, 3].map(i => (
-                  <div key={i} className="geo-card p-5 animate-pulse">
-                    <div className="h-10 w-10 rounded-lg bg-secondary mb-3" />
-                    <div className="h-4 bg-secondary rounded w-2/3 mb-2" />
-                    <div className="h-3 bg-secondary rounded w-1/2" />
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                {filteredShops.map(shop => (
-                  <button key={shop.id} onClick={() => navigate(`/shop/${shop.id}`)} className="geo-card p-5 text-left w-full">
-                    <div className="flex items-start justify-between">
-                      <div className="h-10 w-10 rounded-lg bg-primary/10 flex items-center justify-center text-lg">
-                        {shop.categoryIcon}
-                      </div>
-                      <span className="geo-badge-info">{shop.categoryName}</span>
-                    </div>
-                    <h3 className="font-display font-semibold mt-3">{shop.name}</h3>
-                    <div className="flex items-center gap-3 mt-2 text-sm text-muted-foreground">
-                      <span className="flex items-center gap-1">
-                        <MapPin className="h-3 w-3" /> {shop.distance.toFixed(1)} km
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <Clock className="h-3 w-3" /> {shop.opening_time}–{shop.closing_time}
-                      </span>
-                    </div>
-                  </button>
-                ))}
-                {filteredShops.length === 0 && !loadingShops && (
-                  <div className="col-span-full text-center py-12">
-                    <MapPin className="h-12 w-12 text-muted-foreground/30 mx-auto mb-4" />
-                    <p className="text-muted-foreground">No shops found near your location</p>
-                    <Button variant="outline" onClick={() => setShowLocationPicker(true)} className="mt-4">Change Location</Button>
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {itemCount > 0 && (
