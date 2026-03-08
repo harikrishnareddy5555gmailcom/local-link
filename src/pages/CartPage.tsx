@@ -45,9 +45,9 @@ export default function CartPage() {
     // Get the first shop from cart items
     const shopId = items[0]?.product?.shop_id;
     if (!shopId) return;
-    const { data } = await supabase.from('shops').select('upi_id, upi_qr_url, name').eq('id', shopId).single();
+    const { data } = await supabase.from('shops').select('name, upi_id, upi_qr_url').eq('id', shopId).single() as { data: any };
     if (data) {
-      setShopUpiDetails(data);
+      setShopUpiDetails({ upi_id: data.upi_id, upi_qr_url: data.upi_qr_url, name: data.name });
       if (!data.upi_id && !data.upi_qr_url) {
         toast.error('This shop has not set up UPI payment. Please use Cash on Delivery.');
         setPaymentMethod('cod');
