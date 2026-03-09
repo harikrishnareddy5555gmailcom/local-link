@@ -126,7 +126,12 @@ export default function AdminDashboard() {
     toast.success('Category deleted');
   };
 
-  const pendingUsers = users.filter(u => !u.is_approved && (u.role === 'business_owner' || u.role === 'delivery_agent'));
+  const savePlatformFee = async () => {
+    const { error } = await supabase.from('app_settings').upsert({ id: 'platform_fee', value: platformFee });
+    if (error) { toast.error(error.message); return; }
+    toast.success('Platform fee updated!');
+  };
+
 
   const tabs = [
     { id: 'overview' as Tab, label: 'Overview', icon: <BarChart3 className="h-4 w-4" /> },
