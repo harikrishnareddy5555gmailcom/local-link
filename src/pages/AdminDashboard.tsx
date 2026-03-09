@@ -39,7 +39,7 @@ export default function AdminDashboard() {
 
   const fetchData = async () => {
     try {
-      const [profilesRes, rolesRes, shopsRes, ordersRes, offersRes, deliveriesRes, categoriesRes] = await Promise.all([
+      const [profilesRes, rolesRes, shopsRes, ordersRes, offersRes, deliveriesRes, categoriesRes, platformFeeRes] = await Promise.all([
         supabase.from('profiles').select('*'),
         supabase.from('user_roles').select('*'),
         supabase.from('shops').select('*'),
@@ -47,6 +47,7 @@ export default function AdminDashboard() {
         supabase.from('offers').select('*'),
         supabase.from('deliveries').select('*'),
         supabase.from('shop_categories').select('*').order('name'),
+        supabase.from('app_settings').select('value').eq('id', 'platform_fee').single(),
       ]);
       const roles = rolesRes.data || [];
       const profilesWithRoles = (profilesRes.data || []).map(p => ({
@@ -59,6 +60,7 @@ export default function AdminDashboard() {
       setOffers(offersRes.data || []);
       setDeliveries(deliveriesRes.data || []);
       setShopCategories(categoriesRes.data || []);
+      if (platformFeeRes.data) setPlatformFee(platformFeeRes.data.value);
     } catch (err) {
       console.error('Admin fetchData error:', err);
     } finally {
