@@ -193,7 +193,7 @@ export default function AdminDashboard() {
                       <div className="space-y-1">
                         <h3 className="font-medium">{u.full_name || 'Unnamed'}</h3>
                         <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                          <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{u.user_id?.slice(0, 8)}...</span>
+                          <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{u.email || u.user_id?.slice(0, 12) + '...'}</span>
                           <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{u.phone || 'No phone'}</span>
                         </div>
                         <span className="geo-badge-info">{u.role === 'business_owner' ? 'Business Owner' : 'Delivery Agent'}</span>
