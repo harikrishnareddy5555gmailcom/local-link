@@ -25,11 +25,24 @@ export default function ShopDetailPage() {
         supabase.from('shops').select('*, shop_categories(name, icon)').eq('id', shopId).single(),
         supabase.from('products').select('*').eq('shop_id', shopId).eq('is_available', true),
         supabase.from('product_categories').select('*').eq('shop_id', shopId).order('sort_order'),
-        supabase.from('reviews').select('*, profiles(full_name)').eq('shop_id', shopId).order('created_at', { ascending: false }),
+        supabase.from('reviews').select('*').eq('shop_id', shopId).order('created_at', { ascending: false }),
         supabase.from('offers').select('*').eq('shop_id', shopId).eq('is_active', true).gte('valid_to', new Date().toISOString()),
       ]);
       setShop(shopRes.data); setProducts(prodsRes.data || []); setCategories(catsRes.data || []);
-      setReviews(reviewsRes.data || []); setOffers(offersRes.data || []); setLoading(false);
+      
+      // Fetch reviewer names separately since there's no FK from reviews to profiles
+      const reviewsData = reviewsRes.data || [];
+      if (reviewsData.length > 0) {
+        const customerIds = [...new Set(reviewsData.map((r: any) => r.customer_id))];
+        const { data: profilesData } = await supabase.from('profiles').select('user_id, full_name').in('user_id', customerIds);
+        const profileMap = new Map((profilesData || []).map((p: any) => [p.user_id, p.full_name]));
+        const enrichedReviews = reviewsData.map((r: any) => ({ ...r, reviewer_name: profileMap.get(r.customer_id) || 'Customer' }));
+        setReviews(enrichedReviews);
+      } else {
+        setReviews([]);
+      }
+      setOffers(offersRes.data || []);
+      setLoading(false);
     };
     fetchData();
   }, [shopId]);
@@ -169,7 +182,7 @@ export default function ShopDetailPage() {
               {reviews.map(review => (
                 <div key={review.id} className="geo-card p-4">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-medium text-sm">{review.profiles?.full_name || 'Customer'}</span>
+                    <span className="font-medium text-sm">{review.reviewer_name || 'Customer'}</span>
                     <div className="flex items-center gap-1">
                       {Array.from({ length: 5 }).map((_, i) => (
                         <Star key={i} className={`h-3 w-3 ${i < review.rating ? 'text-accent fill-accent' : 'text-muted-foreground/30'}`} />

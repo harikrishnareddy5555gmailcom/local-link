@@ -193,7 +193,7 @@ export default function AdminDashboard() {
                       <div className="space-y-1">
                         <h3 className="font-medium">{u.full_name || 'Unnamed'}</h3>
                         <div className="flex items-center gap-3 text-sm text-muted-foreground">
-                          <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{u.user_id?.slice(0, 8)}...</span>
+                          <span className="flex items-center gap-1"><Mail className="h-3 w-3" />{u.email || u.user_id?.slice(0, 12) + '...'}</span>
                           <span className="flex items-center gap-1"><Phone className="h-3 w-3" />{u.phone || 'No phone'}</span>
                         </div>
                         <span className="geo-badge-info">{u.role === 'business_owner' ? 'Business Owner' : 'Delivery Agent'}</span>
@@ -230,6 +230,7 @@ export default function AdminDashboard() {
                   <thead>
                     <tr className="border-b bg-secondary/50">
                       <th className="text-left p-3 text-sm font-medium text-muted-foreground">Name</th>
+                      <th className="text-left p-3 text-sm font-medium text-muted-foreground">Email</th>
                       <th className="text-left p-3 text-sm font-medium text-muted-foreground">Phone</th>
                       <th className="text-left p-3 text-sm font-medium text-muted-foreground">Role</th>
                       <th className="text-left p-3 text-sm font-medium text-muted-foreground">Status</th>
@@ -241,6 +242,7 @@ export default function AdminDashboard() {
                     {users
                       .filter(u => 
                         u.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                        u.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                         u.phone?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                         u.role?.toLowerCase().includes(searchQuery.toLowerCase())
                       )
@@ -248,7 +250,9 @@ export default function AdminDashboard() {
                         <tr key={u.id} className="border-b last:border-0 hover:bg-secondary/30 transition-colors">
                           <td className="p-3">
                             <p className="font-medium text-sm">{u.full_name || 'Unnamed'}</p>
-                            <p className="text-xs text-muted-foreground">{u.user_id?.slice(0, 12)}...</p>
+                          </td>
+                          <td className="p-3">
+                            <p className="text-sm text-muted-foreground">{u.email || '—'}</p>
                           </td>
                           <td className="p-3">
                             {u.phone ? (

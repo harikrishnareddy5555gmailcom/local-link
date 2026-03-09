@@ -8,7 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { MapPin, Store, Truck, ArrowLeft, Eye, EyeOff, Phone, CheckCircle2, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 
-const ADMIN_PHONE = '+91 9876543210'; // Admin contact number
+const DEFAULT_ADMIN_PHONE = '+91 9876543210'; // Fallback admin contact number
 
 const roles: { value: UserRole; label: string; icon: React.ReactNode; desc: string }[] = [
   { value: 'customer', label: 'Customer', icon: <MapPin className="h-5 w-5" />, desc: 'Order & get delivery' },
@@ -34,8 +34,15 @@ export default function AuthPage() {
   const [selectedRole, setSelectedRole] = useState<UserRole>('customer');
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [adminPhone, setAdminPhone] = useState(DEFAULT_ADMIN_PHONE);
   const { login, signup, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    // Fetch admin phone from settings
+    supabase.from('app_settings').select('value').eq('id', 'admin_phone').single()
+      .then(({ data }) => { if (data?.value) setAdminPhone(data.value); });
+  }, []);
 
   useEffect(() => {
     if (isAuthenticated && user) {
@@ -131,9 +138,9 @@ export default function AuthPage() {
               </div>
               <div className="geo-card p-4 space-y-2">
                 <p className="text-sm font-medium">Contact Admin for Activation</p>
-                <a href={`tel:${ADMIN_PHONE}`} className="inline-flex items-center gap-2 text-primary font-bold text-lg hover:underline">
+                <a href={`tel:${adminPhone}`} className="inline-flex items-center gap-2 text-primary font-bold text-lg hover:underline">
                   <Phone className="h-5 w-5" />
-                  {ADMIN_PHONE}
+                  {adminPhone}
                 </a>
                 <p className="text-xs text-muted-foreground">Call the admin to get your account activated faster</p>
               </div>
