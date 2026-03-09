@@ -115,12 +115,17 @@ export default function BusinessDashboard() {
     return () => { supabase.removeChannel(channel); };
   }, [shop?.id]);
 
+  const [shopLocation, setShopLocation] = useState<{ lat: number; lng: number } | null>(null);
+
   const createShop = async () => {
     if (!user) return;
+    if (!shopLocation) { toast.error('Please set your shop location using GPS or map'); return; }
     const { data, error } = await supabase.from('shops').insert({
       owner_id: user.id, name: shopForm.name || 'My Shop', description: shopForm.description,
-      lat: 17.385, lng: 78.4867, delivery_radius_km: parseFloat(shopForm.delivery_radius_km) || 3,
+      lat: shopLocation.lat, lng: shopLocation.lng, 
+      delivery_radius_km: parseFloat(shopForm.delivery_radius_km) || 3,
       opening_time: shopForm.opening_time, closing_time: shopForm.closing_time,
+      category_id: shopForm.category_id || null,
     }).select().single();
     if (error) { toast.error(error.message); return; }
     setShop(data);
