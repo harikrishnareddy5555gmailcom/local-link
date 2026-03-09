@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import {
   Store, Package, ShoppingBag, BarChart3, Plus, Check, X, Clock,
   TrendingUp, DollarSign, AlertTriangle, Settings, Tag, Bell, Percent, Trash2, Image, Upload,
-  Phone, QrCode, CreditCard, Banknote, CheckCircle2, Truck, User,
+  Phone, QrCode, CreditCard, Banknote, CheckCircle2, Truck, User, Navigation, MapPin,
 } from 'lucide-react';
 import {
   Select,
