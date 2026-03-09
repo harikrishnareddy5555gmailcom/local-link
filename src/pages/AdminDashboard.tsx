@@ -441,6 +441,89 @@ export default function AdminDashboard() {
             )}
           </div>
         )}
+
+        {tab === 'categories' && (
+          <div className="space-y-4">
+            <h2 className="text-xl font-display font-bold">Shop Categories ({shopCategories.length})</h2>
+            
+            {/* Add new category form */}
+            <div className="geo-card p-4 space-y-3">
+              <p className="text-sm font-medium">Add New Category</p>
+              <div className="flex gap-3">
+                <Input 
+                  placeholder="Category name (e.g., Grocery)" 
+                  value={newCategory.name} 
+                  onChange={e => setNewCategory(p => ({ ...p, name: e.target.value }))} 
+                  className="flex-1"
+                />
+                <Input 
+                  placeholder="Icon (emoji, e.g., 🛒)" 
+                  value={newCategory.icon} 
+                  onChange={e => setNewCategory(p => ({ ...p, icon: e.target.value }))} 
+                  className="w-32"
+                />
+                <Button variant="hero" onClick={addCategory} disabled={categoryLoading}>
+                  {categoryLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4 mr-1" />}
+                  Add
+                </Button>
+              </div>
+            </div>
+
+            {/* Categories list */}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {shopCategories.map(cat => (
+                <div key={cat.id} className="geo-card p-4">
+                  {editingCategory?.id === cat.id ? (
+                    <div className="space-y-2">
+                      <Input 
+                        value={editingCategory.name} 
+                        onChange={e => setEditingCategory(p => p ? { ...p, name: e.target.value } : null)}
+                        placeholder="Category name"
+                      />
+                      <div className="flex gap-2">
+                        <Input 
+                          value={editingCategory.icon || ''} 
+                          onChange={e => setEditingCategory(p => p ? { ...p, icon: e.target.value } : null)}
+                          placeholder="Icon"
+                          className="w-20"
+                        />
+                        <Button size="sm" onClick={updateCategory} disabled={categoryLoading}>
+                          {categoryLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setEditingCategory(null)}>
+                          <XCircle className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xl">{cat.icon || '📦'}</span>
+                        <span className="font-medium">{cat.name}</span>
+                      </div>
+                      <div className="flex gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => setEditingCategory(cat)}>
+                          <Edit className="h-3 w-3" />
+                        </Button>
+                        <Button variant="ghost" size="sm" className="text-destructive" onClick={() => deleteCategory(cat.id)}>
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {shopCategories.length === 0 && (
+              <div className="text-center py-12">
+                <Grid3X3 className="h-12 w-12 text-muted-foreground/30 mx-auto mb-3" />
+                <p className="text-muted-foreground">No categories yet</p>
+                <p className="text-sm text-muted-foreground mt-1">Add categories like Grocery, Restaurant, Pharmacy, etc.</p>
+              </div>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
