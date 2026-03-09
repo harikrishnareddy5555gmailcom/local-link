@@ -242,6 +242,7 @@ export default function AdminDashboard() {
                     {users
                       .filter(u => 
                         u.full_name?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+                        u.email?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                         u.phone?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                         u.role?.toLowerCase().includes(searchQuery.toLowerCase())
                       )
