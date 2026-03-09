@@ -34,8 +34,15 @@ export default function AuthPage() {
   const [selectedRole, setSelectedRole] = useState<UserRole>('customer');
   const [submitting, setSubmitting] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
+  const [adminPhone, setAdminPhone] = useState(DEFAULT_ADMIN_PHONE);
   const { login, signup, isAuthenticated, user } = useAuth();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    // Fetch admin phone from settings
+    supabase.from('app_settings').select('value').eq('id', 'admin_phone').single()
+      .then(({ data }) => { if (data?.value) setAdminPhone(data.value); });
+  }, []);
 
   useEffect(() => {
     if (isAuthenticated && user) {
