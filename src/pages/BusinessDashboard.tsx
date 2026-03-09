@@ -273,6 +273,18 @@ export default function BusinessDashboard() {
   }
 
   if (!shop) {
+    const handleGetLocation = () => {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            setShopLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+            toast.success('Location set!');
+          },
+          () => toast.error('Unable to get location. Please allow location access.')
+        );
+      }
+    };
+
     return (
       <div className="p-6 max-w-md mx-auto">
         <h2 className="text-2xl font-display font-bold mb-2">Create Your Shop</h2>
@@ -286,7 +298,32 @@ export default function BusinessDashboard() {
             <label className="text-sm font-medium block mb-1">Description</label>
             <Input value={shopForm.description} onChange={e => setShopForm(p => ({ ...p, description: e.target.value }))} placeholder="Fresh groceries delivered fast" />
           </div>
-          <Button variant="hero" className="w-full" onClick={createShop}>Create Shop</Button>
+          {shopCategories.length > 0 && (
+            <div>
+              <label className="text-sm font-medium block mb-1">Category</label>
+              <Select value={shopForm.category_id} onValueChange={(val) => setShopForm(p => ({ ...p, category_id: val }))}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {shopCategories.map((cat: any) => (
+                    <SelectItem key={cat.id} value={cat.id}>
+                      <span className="flex items-center gap-2">{cat.icon || '📦'} {cat.name}</span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <div>
+            <label className="text-sm font-medium block mb-1">Shop Location</label>
+            <Button variant="outline" className="w-full" onClick={handleGetLocation}>
+              <Navigation className="h-4 w-4 mr-2" />
+              {shopLocation ? `📍 ${shopLocation.lat.toFixed(4)}, ${shopLocation.lng.toFixed(4)}` : 'Use Current Location'}
+            </Button>
+            {!shopLocation && <p className="text-xs text-muted-foreground mt-1">Required — customers will find you based on this location</p>}
+          </div>
+          <Button variant="hero" className="w-full" onClick={createShop} disabled={!shopForm.name}>Create Shop</Button>
         </div>
       </div>
     );
