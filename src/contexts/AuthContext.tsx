@@ -61,41 +61,52 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           return;
         }
 
-        const meta = supaUser.user_metadata || {};
-        const quickUser: AuthUser = {
-          id: supaUser.id,
-          email: supaUser.email || '',
-          name: meta.full_name || supaUser.email?.split('@')[0] || '',
-          role: parseRole(meta.role),
-          isApproved: true, // assume true until DB check
-        };
-        setUser(quickUser);
-        setLoading(false);
         lastUserIdRef.current = supaUser.id;
 
-        setTimeout(async () => {
+        // Fetch role and profile from DB immediately (no setTimeout)
+        try {
+          const [roleRes, profileRes] = await Promise.all([
+            supabase.from('user_roles').select('role').eq('user_id', supaUser.id).limit(1).single(),
+            supabase.from('profiles').select('full_name, phone, is_approved').eq('user_id', supaUser.id).single(),
+          ]);
+          
           if (cancelled) return;
-          try {
-            const [roleRes, profileRes] = await Promise.all([
-              supabase.from('user_roles').select('role').eq('user_id', supaUser.id).limit(1).single(),
-              supabase.from('profiles').select('full_name, phone, is_approved').eq('user_id', supaUser.id).single(),
-            ]);
-            if (cancelled) return;
-            const dbRole = parseRole(roleRes.data?.role);
-            const dbName = profileRes.data?.full_name;
-            const isApproved = profileRes.data?.is_approved ?? true;
-            setUser({
-              id: supaUser.id,
-              email: supaUser.email || '',
-              name: dbName || quickUser.name,
-              role: dbRole || quickUser.role,
-              isApproved,
-              phone: profileRes.data?.phone || '',
-            });
-          } catch {
-            // Keep quick user on error
+          
+          const meta = supaUser.user_metadata || {};
+          const dbRole = parseRole(roleRes.data?.role);
+          const dbName = profileRes.data?.full_name || meta.full_name || supaUser.email?.split('@')[0] || '';
+          const isApproved = profileRes.data?.is_approved ?? true;
+          
+          // If user is not approved, sign them out
+          if (!isApproved && (dbRole === 'business_owner' || dbRole === 'delivery_agent')) {
+            await supabase.auth.signOut();
+            setUser(null);
+            setSession(null);
+            lastUserIdRef.current = null;
+            setLoading(false);
+            return;
           }
-        }, 0);
+          
+          setUser({
+            id: supaUser.id,
+            email: supaUser.email || '',
+            name: dbName,
+            role: dbRole,
+            isApproved,
+            phone: profileRes.data?.phone || '',
+          });
+        } catch {
+          // Fallback to metadata
+          const meta = supaUser.user_metadata || {};
+          setUser({
+            id: supaUser.id,
+            email: supaUser.email || '',
+            name: meta.full_name || supaUser.email?.split('@')[0] || '',
+            role: parseRole(meta.role),
+            isApproved: true,
+          });
+        }
+        setLoading(false);
       }
     );
 
