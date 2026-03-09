@@ -172,6 +172,36 @@ export default function BusinessDashboard() {
     toast.success('Order updated');
   };
 
+  const assignDeliveryAgent = async (orderId: string, agentId: string) => {
+    const order = orders.find(o => o.id === orderId);
+    if (!order) return;
+
+    // Get customer phone from profile
+    const { data: customerProfile } = await supabase
+      .from('profiles')
+      .select('phone')
+      .eq('user_id', order.customer_id)
+      .single();
+
+    // Get agent phone
+    const agent = deliveryAgents.find(a => a.user_id === agentId);
+
+    // Create delivery record
+    const { error } = await supabase.from('deliveries').insert({
+      order_id: orderId,
+      agent_id: agentId,
+      earning: Math.round(Number(order.total) * 0.1), // 10% delivery fee
+      customer_phone: customerProfile?.phone || null,
+      agent_phone: agent?.phone || null,
+    });
+
+    if (error) { toast.error(error.message); return; }
+    
+    // Update order status
+    await updateOrderStatus(orderId, 'OUT_FOR_DELIVERY');
+    toast.success('Delivery agent assigned!');
+  };
+
   const addOffer = async () => {
     if (!shop || !newOffer.title || !newOffer.value) return;
     const validTo = new Date();
