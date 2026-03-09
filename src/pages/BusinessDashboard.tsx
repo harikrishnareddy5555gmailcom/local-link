@@ -613,6 +613,23 @@ export default function BusinessDashboard() {
                 <label className="text-sm font-medium block mb-1">Description</label>
                 <Input value={shopForm.description} onChange={e => setShopForm(p => ({ ...p, description: e.target.value }))} />
               </div>
+              {shopCategories.length > 0 && (
+                <div>
+                  <label className="text-sm font-medium block mb-1">Shop Category</label>
+                  <Select value={shopForm.category_id} onValueChange={(val) => setShopForm(p => ({ ...p, category_id: val }))}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select a category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {shopCategories.map((cat: any) => (
+                        <SelectItem key={cat.id} value={cat.id}>
+                          <span className="flex items-center gap-2">{cat.icon || '📦'} {cat.name}</span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-sm font-medium block mb-1">Opening Time</label>
