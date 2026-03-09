@@ -52,14 +52,27 @@ export default function AuthPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!phone && !isLogin) {
+
+    // Normalize common copy/paste issues
+    const cleanEmail = email.trim();
+    const cleanPassword = password.trim();
+    const cleanName = name.trim();
+    const cleanPhone = phone.trim();
+
+    if (cleanEmail !== email) setEmail(cleanEmail);
+    if (cleanPassword !== password) setPassword(cleanPassword);
+    if (cleanName !== name) setName(cleanName);
+    if (cleanPhone !== phone) setPhone(cleanPhone);
+
+    if (!cleanPhone && !isLogin) {
       toast.error('Please enter your mobile number');
       return;
     }
+
     setSubmitting(true);
     try {
       if (isLogin) {
-        const { error } = await login(email, password);
+        const { error } = await login(cleanEmail, cleanPassword);
         if (error) {
           if (error.includes('pending admin approval')) {
             setShowPendingApproval(true);
@@ -68,7 +81,7 @@ export default function AuthPage() {
           }
         }
       } else {
-        const { error } = await signup(email, password, name, selectedRole, phone);
+        const { error } = await signup(cleanEmail, cleanPassword, cleanName, selectedRole, cleanPhone);
         if (error) {
           toast.error(error);
         } else {
@@ -88,13 +101,22 @@ export default function AuthPage() {
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) { toast.error('Please enter your email'); return; }
+    const cleanEmail = email.trim();
+    if (!cleanEmail) {
+      toast.error('Please enter your email');
+      return;
+    }
+    if (cleanEmail !== email) setEmail(cleanEmail);
+
     setSubmitting(true);
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    const { error } = await supabase.auth.resetPasswordForEmail(cleanEmail, {
       redirectTo: `${window.location.origin}/reset-password`,
     });
     setSubmitting(false);
-    if (error) { toast.error(error.message); return; }
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
     toast.success('Password reset link sent! Check your email.');
     setShowForgotPassword(false);
   };
