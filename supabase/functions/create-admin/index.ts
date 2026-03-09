@@ -46,7 +46,7 @@ serve(async (req) => {
         );
       }
 
-      // Create admin user
+      // Create admin user - the handle_new_user trigger will create profile + role
       const { data: authData, error: authError } = await supabase.auth.admin.createUser({
         email,
         password,
@@ -60,30 +60,11 @@ serve(async (req) => {
 
       const userId = authData.user.id;
 
-      // Create profile (with approval = true)
-      const { error: profileError } = await supabase
+      // Ensure profile has email and is approved (trigger may not set email)
+      await supabase
         .from('profiles')
-        .insert({
-          user_id: userId,
-          full_name: name,
-          is_approved: true,
-        });
-
-      if (profileError) {
-        throw new Error(`Failed to create admin profile: ${profileError.message}`);
-      }
-
-      // Create admin role
-      const { error: roleError } = await supabase
-        .from('user_roles')
-        .insert({
-          user_id: userId,
-          role: 'admin',
-        });
-
-      if (roleError) {
-        throw new Error(`Failed to create admin role: ${roleError.message}`);
-      }
+        .update({ email, is_approved: true })
+        .eq('user_id', userId);
 
       return new Response(
         JSON.stringify({ 
