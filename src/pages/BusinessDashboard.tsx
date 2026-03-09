@@ -60,6 +60,7 @@ export default function BusinessDashboard() {
             opening_time: sd.opening_time, closing_time: sd.closing_time,
             postal_codes: (sd.postal_codes || []).join(', '),
             upi_id: sd.upi_id || '', upi_qr_url: sd.upi_qr_url || '', phone: sd.phone || '',
+            delivery_fee: String(sd.delivery_fee || 0), packaging_fee: String(sd.packaging_fee || 0),
           });
           const [prodsRes, ordsRes, offsRes] = await Promise.all([
             supabase.from('products').select('*').eq('shop_id', shopData.id),
