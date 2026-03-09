@@ -14,12 +14,32 @@ export type Database = {
   }
   public: {
     Tables: {
+      app_settings: {
+        Row: {
+          id: string
+          updated_at: string
+          value: string
+        }
+        Insert: {
+          id: string
+          updated_at?: string
+          value: string
+        }
+        Update: {
+          id?: string
+          updated_at?: string
+          value?: string
+        }
+        Relationships: []
+      }
       deliveries: {
         Row: {
           agent_id: string
           agent_lat: number | null
           agent_lng: number | null
+          agent_phone: string | null
           created_at: string
+          customer_phone: string | null
           delivered_at: string | null
           earning: number
           id: string
@@ -32,7 +52,9 @@ export type Database = {
           agent_id: string
           agent_lat?: number | null
           agent_lng?: number | null
+          agent_phone?: string | null
           created_at?: string
+          customer_phone?: string | null
           delivered_at?: string | null
           earning?: number
           id?: string
@@ -45,7 +67,9 @@ export type Database = {
           agent_id?: string
           agent_lat?: number | null
           agent_lng?: number | null
+          agent_phone?: string | null
           created_at?: string
+          customer_phone?: string | null
           delivered_at?: string | null
           earning?: number
           id?: string
@@ -250,6 +274,9 @@ export type Database = {
           discount: number | null
           id: string
           notes: string | null
+          payment_method: string
+          payment_reference: string | null
+          payment_status: string
           shop_id: string
           status: Database["public"]["Enums"]["order_status"]
           total: number
@@ -265,6 +292,9 @@ export type Database = {
           discount?: number | null
           id?: string
           notes?: string | null
+          payment_method?: string
+          payment_reference?: string | null
+          payment_status?: string
           shop_id: string
           status?: Database["public"]["Enums"]["order_status"]
           total?: number
@@ -280,6 +310,9 @@ export type Database = {
           discount?: number | null
           id?: string
           notes?: string | null
+          payment_method?: string
+          payment_reference?: string | null
+          payment_status?: string
           shop_id?: string
           status?: Database["public"]["Enums"]["order_status"]
           total?: number
@@ -531,8 +564,11 @@ export type Database = {
           name: string
           opening_time: string
           owner_id: string
+          phone: string | null
           postal_codes: string[] | null
           updated_at: string
+          upi_id: string | null
+          upi_qr_url: string | null
         }
         Insert: {
           category_id?: string | null
@@ -548,8 +584,11 @@ export type Database = {
           name: string
           opening_time?: string
           owner_id: string
+          phone?: string | null
           postal_codes?: string[] | null
           updated_at?: string
+          upi_id?: string | null
+          upi_qr_url?: string | null
         }
         Update: {
           category_id?: string | null
@@ -565,8 +604,11 @@ export type Database = {
           name?: string
           opening_time?: string
           owner_id?: string
+          phone?: string | null
           postal_codes?: string[] | null
           updated_at?: string
+          upi_id?: string | null
+          upi_qr_url?: string | null
         }
         Relationships: [
           {

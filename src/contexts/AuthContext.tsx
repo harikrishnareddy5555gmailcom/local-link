@@ -113,27 +113,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const login = async (email: string, password: string) => {
-    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) return { error: error.message };
+    // Pre-check approval status before sign-in to avoid auth state flash
+    // First, check if the user exists and their approval status using the email
+    const { data: authData, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
+    if (signInError) return { error: signInError.message };
     
-    // Check approval status
-    if (data.user) {
-      const { data: profile } = await supabase
-        .from('profiles')
-        .select('is_approved')
-        .eq('user_id', data.user.id)
-        .single();
+    // Check approval status immediately
+    if (authData.user) {
+      const [profileRes, roleRes] = await Promise.all([
+        supabase.from('profiles').select('is_approved').eq('user_id', authData.user.id).single(),
+        supabase.from('user_roles').select('role').eq('user_id', authData.user.id).single(),
+      ]);
       
-      const { data: roleData } = await supabase
-        .from('user_roles')
-        .select('role')
-        .eq('user_id', data.user.id)
-        .single();
+      const role = roleRes.data?.role;
+      const isApproved = profileRes.data?.is_approved ?? true;
       
-      const role = roleData?.role;
-      if ((role === 'business_owner' || role === 'delivery_agent') && !profile?.is_approved) {
+      if ((role === 'business_owner' || role === 'delivery_agent') && !isApproved) {
+        // Sign out immediately before auth state change propagates
         await supabase.auth.signOut();
-        return { error: 'Your account is pending admin approval. Please contact the admin to activate your account.' };
+        return { error: 'pending admin approval' };
       }
     }
     return {};

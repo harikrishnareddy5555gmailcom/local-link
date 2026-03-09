@@ -8,10 +8,23 @@ import { toast } from 'sonner';
 import {
   Store, Package, ShoppingBag, BarChart3, Plus, Check, X, Clock,
   TrendingUp, DollarSign, AlertTriangle, Settings, Tag, Bell, Percent, Trash2, Image, Upload,
-  Phone, QrCode, CreditCard, Banknote, CheckCircle2,
+  Phone, QrCode, CreditCard, Banknote, CheckCircle2, Truck, User,
 } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type Tab = 'dashboard' | 'products' | 'orders' | 'offers' | 'settings';
+
+interface DeliveryAgent {
+  user_id: string;
+  full_name: string;
+  phone: string | null;
+}
 
 export default function BusinessDashboard() {
   const [tab, setTab] = useState<Tab>('dashboard');
@@ -21,6 +34,7 @@ export default function BusinessDashboard() {
   const [products, setProducts] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [offers, setOffers] = useState<any[]>([]);
+  const [deliveryAgents, setDeliveryAgents] = useState<DeliveryAgent[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [newProduct, setNewProduct] = useState({ name: '', description: '', price: '', stock: '10' });
@@ -55,6 +69,24 @@ export default function BusinessDashboard() {
           setProducts(prodsRes.data || []);
           setOrders(ordsRes.data || []);
           setOffers(offsRes.data || []);
+        }
+
+        // Fetch approved delivery agents
+        const { data: agentsData } = await supabase
+          .from('profiles')
+          .select('user_id, full_name, phone')
+          .eq('is_approved', true);
+        
+        if (agentsData) {
+          // Filter to only delivery agents by checking user_roles
+          const { data: rolesData } = await supabase
+            .from('user_roles')
+            .select('user_id')
+            .eq('role', 'delivery_agent');
+          
+          const agentUserIds = new Set((rolesData || []).map(r => r.user_id));
+          const agents = agentsData.filter(a => agentUserIds.has(a.user_id));
+          setDeliveryAgents(agents);
         }
       } catch (err) {
         console.error('Business fetchData error:', err);
@@ -138,6 +170,36 @@ export default function BusinessDashboard() {
     if (error) { toast.error(error.message); return; }
     setOrders(prev => prev.map(o => o.id === orderId ? { ...o, status } : o));
     toast.success('Order updated');
+  };
+
+  const assignDeliveryAgent = async (orderId: string, agentId: string) => {
+    const order = orders.find(o => o.id === orderId);
+    if (!order) return;
+
+    // Get customer phone from profile
+    const { data: customerProfile } = await supabase
+      .from('profiles')
+      .select('phone')
+      .eq('user_id', order.customer_id)
+      .single();
+
+    // Get agent phone
+    const agent = deliveryAgents.find(a => a.user_id === agentId);
+
+    // Create delivery record
+    const { error } = await supabase.from('deliveries').insert({
+      order_id: orderId,
+      agent_id: agentId,
+      earning: Math.round(Number(order.total) * 0.1), // 10% delivery fee
+      customer_phone: customerProfile?.phone || null,
+      agent_phone: agent?.phone || null,
+    });
+
+    if (error) { toast.error(error.message); return; }
+    
+    // Update order status
+    await updateOrderStatus(orderId, 'OUT_FOR_DELIVERY');
+    toast.success('Delivery agent assigned!');
   };
 
   const addOffer = async () => {
@@ -393,6 +455,30 @@ export default function BusinessDashboard() {
                       )}
                       {order.status === 'PREPARING' && (
                         <Button variant="default" size="sm" onClick={() => updateOrderStatus(order.id, 'READY_FOR_PICKUP')}>Ready for Pickup</Button>
+                      )}
+                      {order.status === 'READY_FOR_PICKUP' && deliveryAgents.length > 0 && (
+                        <div className="flex items-center gap-2">
+                          <Truck className="h-4 w-4 text-primary" />
+                          <Select onValueChange={(agentId) => assignDeliveryAgent(order.id, agentId)}>
+                            <SelectTrigger className="w-[180px] h-8 text-xs">
+                              <SelectValue placeholder="Assign delivery agent" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {deliveryAgents.map(agent => (
+                                <SelectItem key={agent.user_id} value={agent.user_id}>
+                                  <div className="flex items-center gap-2">
+                                    <User className="h-3 w-3" />
+                                    <span>{agent.full_name}</span>
+                                    {agent.phone && <span className="text-muted-foreground">({agent.phone})</span>}
+                                  </div>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+                      {order.status === 'READY_FOR_PICKUP' && deliveryAgents.length === 0 && (
+                        <span className="text-xs text-muted-foreground">No delivery agents available</span>
                       )}
                       {(order as any).payment_method === 'upi' && (order as any).payment_status !== 'confirmed' && (
                         <Button variant="outline" size="sm" className="text-primary border-primary" onClick={() => confirmPayment(order.id)}>
