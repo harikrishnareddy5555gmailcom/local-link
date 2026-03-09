@@ -557,6 +557,7 @@ export type Database = {
           category_id: string | null
           closing_time: string
           created_at: string
+          delivery_fee: number
           delivery_radius_km: number
           description: string | null
           id: string
@@ -567,6 +568,7 @@ export type Database = {
           name: string
           opening_time: string
           owner_id: string
+          packaging_fee: number
           phone: string | null
           postal_codes: string[] | null
           updated_at: string
@@ -577,6 +579,7 @@ export type Database = {
           category_id?: string | null
           closing_time?: string
           created_at?: string
+          delivery_fee?: number
           delivery_radius_km?: number
           description?: string | null
           id?: string
@@ -587,6 +590,7 @@ export type Database = {
           name: string
           opening_time?: string
           owner_id: string
+          packaging_fee?: number
           phone?: string | null
           postal_codes?: string[] | null
           updated_at?: string
@@ -597,6 +601,7 @@ export type Database = {
           category_id?: string | null
           closing_time?: string
           created_at?: string
+          delivery_fee?: number
           delivery_radius_km?: number
           description?: string | null
           id?: string
@@ -607,6 +612,7 @@ export type Database = {
           name?: string
           opening_time?: string
           owner_id?: string
+          packaging_fee?: number
           phone?: string | null
           postal_codes?: string[] | null
           updated_at?: string
@@ -651,6 +657,10 @@ export type Database = {
           _role: Database["public"]["Enums"]["app_role"]
           _user_id: string
         }
+        Returns: boolean
+      }
+      is_delivery_agent_for_order: {
+        Args: { _order_id: string; _user_id: string }
         Returns: boolean
       }
     }
