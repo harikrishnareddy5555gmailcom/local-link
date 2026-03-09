@@ -74,9 +74,10 @@ export default function AuthPage() {
         } else {
           if (selectedRole === 'business_owner' || selectedRole === 'delivery_agent') {
             setShowPendingApproval(true);
-            toast.success('Account created! Your account needs admin approval before you can login.');
+            toast.success('Account created! Admin approval is required before you can login.');
           } else {
-            toast.success('Account created! Please check your email to verify.');
+            toast.success('Account created successfully! You can now sign in.');
+            setIsLogin(true);
           }
         }
       }
