@@ -8,7 +8,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { MapPin, Store, Truck, ArrowLeft, Eye, EyeOff, Phone, CheckCircle2, Clock } from 'lucide-react';
 import { toast } from 'sonner';
 
-const ADMIN_PHONE = '+91 9876543210'; // Admin contact number
+const DEFAULT_ADMIN_PHONE = '+91 9876543210'; // Fallback admin contact number
 
 const roles: { value: UserRole; label: string; icon: React.ReactNode; desc: string }[] = [
   { value: 'customer', label: 'Customer', icon: <MapPin className="h-5 w-5" />, desc: 'Order & get delivery' },
