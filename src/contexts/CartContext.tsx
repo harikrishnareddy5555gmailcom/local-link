@@ -21,7 +21,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     setItems(prev => {
       // Prevent adding items from different shops
       if (prev.length > 0 && prev[0].product.shop_id !== product.shop_id) {
-        // Clear cart and add new item from different shop
+        toast.info('Cart cleared — you can only order from one shop at a time');
         return [{ product, quantity: 1 }];
       }
       const existing = prev.find(i => i.product.id === product.id);
