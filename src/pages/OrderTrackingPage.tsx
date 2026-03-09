@@ -36,7 +36,7 @@ export default function OrderTrackingPage() {
         setShop(shopData);
 
         // Fetch delivery info
-        const { data: del } = await supabase.from('deliveries').select('*').eq('order_id', orderId).single();
+        const { data: del } = await supabase.from('deliveries').select('*').eq('order_id', orderId).maybeSingle();
         setDelivery(del);
 
         // Fetch delivery agent profile
