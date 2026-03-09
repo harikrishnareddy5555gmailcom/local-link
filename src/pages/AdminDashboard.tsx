@@ -133,7 +133,7 @@ export default function AdminDashboard() {
   };
 
 
-  const tabs = [
+  const pendingUsers = users.filter(u => !u.is_approved && (u.role === 'business_owner' || u.role === 'delivery_agent'));
     { id: 'overview' as Tab, label: 'Overview', icon: <BarChart3 className="h-4 w-4" /> },
     { id: 'pending' as Tab, label: `Pending (${pendingUsers.length})`, icon: <Clock className="h-4 w-4" /> },
     { id: 'users' as Tab, label: 'Users', icon: <Users className="h-4 w-4" /> },
