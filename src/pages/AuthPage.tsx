@@ -138,9 +138,9 @@ export default function AuthPage() {
               </div>
               <div className="geo-card p-4 space-y-2">
                 <p className="text-sm font-medium">Contact Admin for Activation</p>
-                <a href={`tel:${ADMIN_PHONE}`} className="inline-flex items-center gap-2 text-primary font-bold text-lg hover:underline">
+                <a href={`tel:${adminPhone}`} className="inline-flex items-center gap-2 text-primary font-bold text-lg hover:underline">
                   <Phone className="h-5 w-5" />
-                  {ADMIN_PHONE}
+                  {adminPhone}
                 </a>
                 <p className="text-xs text-muted-foreground">Call the admin to get your account activated faster</p>
               </div>
