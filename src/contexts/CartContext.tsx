@@ -18,6 +18,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const addItem = useCallback((product: Product) => {
     setItems(prev => {
+      // Prevent adding items from different shops
+      if (prev.length > 0 && prev[0].product.shop_id !== product.shop_id) {
+        // Clear cart and add new item from different shop
+        return [{ product, quantity: 1 }];
+      }
       const existing = prev.find(i => i.product.id === product.id);
       if (existing) {
         return prev.map(i => i.product.id === product.id ? { ...i, quantity: i.quantity + 1 } : i);

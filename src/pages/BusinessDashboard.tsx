@@ -42,7 +42,8 @@ export default function BusinessDashboard() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [newOffer, setNewOffer] = useState({ title: '', code: '', type: 'percentage' as string, value: '', min_order: '0', valid_days: '30' });
-  const [shopForm, setShopForm] = useState({ name: '', description: '', delivery_radius_km: '3', opening_time: '08:00', closing_time: '22:00', postal_codes: '', upi_id: '', upi_qr_url: '', phone: '', delivery_fee: '0', packaging_fee: '0' });
+  const [shopForm, setShopForm] = useState({ name: '', description: '', delivery_radius_km: '3', opening_time: '08:00', closing_time: '22:00', postal_codes: '', upi_id: '', upi_qr_url: '', phone: '', delivery_fee: '0', packaging_fee: '0', category_id: '' });
+  const [shopCategories, setShopCategories] = useState<any[]>([]);
 
   useEffect(() => {
     if (!user) return;
