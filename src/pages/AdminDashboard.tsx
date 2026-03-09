@@ -30,6 +30,7 @@ export default function AdminDashboard() {
   const [deliveries, setDeliveries] = useState<any[]>([]);
   const [shopCategories, setShopCategories] = useState<ShopCategory[]>([]);
   const [loading, setLoading] = useState(true);
+  const [platformFee, setPlatformFee] = useState('0');
 
   // Category form state
   const [newCategory, setNewCategory] = useState({ name: '', icon: '' });
@@ -38,7 +39,7 @@ export default function AdminDashboard() {
 
   const fetchData = async () => {
     try {
-      const [profilesRes, rolesRes, shopsRes, ordersRes, offersRes, deliveriesRes, categoriesRes] = await Promise.all([
+      const [profilesRes, rolesRes, shopsRes, ordersRes, offersRes, deliveriesRes, categoriesRes, platformFeeRes] = await Promise.all([
         supabase.from('profiles').select('*'),
         supabase.from('user_roles').select('*'),
         supabase.from('shops').select('*'),
@@ -46,6 +47,7 @@ export default function AdminDashboard() {
         supabase.from('offers').select('*'),
         supabase.from('deliveries').select('*'),
         supabase.from('shop_categories').select('*').order('name'),
+        supabase.from('app_settings').select('value').eq('id', 'platform_fee').single(),
       ]);
       const roles = rolesRes.data || [];
       const profilesWithRoles = (profilesRes.data || []).map(p => ({
@@ -58,6 +60,7 @@ export default function AdminDashboard() {
       setOffers(offersRes.data || []);
       setDeliveries(deliveriesRes.data || []);
       setShopCategories(categoriesRes.data || []);
+      if (platformFeeRes.data) setPlatformFee(platformFeeRes.data.value);
     } catch (err) {
       console.error('Admin fetchData error:', err);
     } finally {
@@ -122,6 +125,13 @@ export default function AdminDashboard() {
     setShopCategories(prev => prev.filter(c => c.id !== id));
     toast.success('Category deleted');
   };
+
+  const savePlatformFee = async () => {
+    const { error } = await supabase.from('app_settings').upsert({ id: 'platform_fee', value: platformFee });
+    if (error) { toast.error(error.message); return; }
+    toast.success('Platform fee updated!');
+  };
+
 
   const pendingUsers = users.filter(u => !u.is_approved && (u.role === 'business_owner' || u.role === 'delivery_agent'));
 
@@ -207,6 +217,18 @@ export default function AdminDashboard() {
                 <span className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center text-primary mb-2"><Tag className="h-5 w-5" /></span>
                 <p className="text-2xl font-display font-bold">{offers.length}</p>
                 <p className="text-sm text-muted-foreground">Active Offers</p>
+              </div>
+            </div>
+
+            {/* Platform Fee Management */}
+            <div className="geo-card p-5">
+              <h3 className="font-display font-semibold mb-3 flex items-center gap-2">
+                <DollarSign className="h-4 w-4 text-primary" /> Platform Fee (₹)
+              </h3>
+              <p className="text-xs text-muted-foreground mb-3">This fee is added to every customer order across all shops</p>
+              <div className="flex gap-2 items-center">
+                <Input type="number" value={platformFee} onChange={e => setPlatformFee(e.target.value)} className="w-32" placeholder="0" />
+                <Button variant="default" size="sm" onClick={savePlatformFee}>Save</Button>
               </div>
             </div>
 

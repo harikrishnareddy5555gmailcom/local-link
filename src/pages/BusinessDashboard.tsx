@@ -42,7 +42,7 @@ export default function BusinessDashboard() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [newOffer, setNewOffer] = useState({ title: '', code: '', type: 'percentage' as string, value: '', min_order: '0', valid_days: '30' });
-  const [shopForm, setShopForm] = useState({ name: '', description: '', delivery_radius_km: '3', opening_time: '08:00', closing_time: '22:00', postal_codes: '', upi_id: '', upi_qr_url: '', phone: '' });
+  const [shopForm, setShopForm] = useState({ name: '', description: '', delivery_radius_km: '3', opening_time: '08:00', closing_time: '22:00', postal_codes: '', upi_id: '', upi_qr_url: '', phone: '', delivery_fee: '0', packaging_fee: '0' });
 
   useEffect(() => {
     if (!user) return;
@@ -60,6 +60,7 @@ export default function BusinessDashboard() {
             opening_time: sd.opening_time, closing_time: sd.closing_time,
             postal_codes: (sd.postal_codes || []).join(', '),
             upi_id: sd.upi_id || '', upi_qr_url: sd.upi_qr_url || '', phone: sd.phone || '',
+            delivery_fee: String(sd.delivery_fee || 0), packaging_fee: String(sd.packaging_fee || 0),
           });
           const [prodsRes, ordsRes, offsRes] = await Promise.all([
             supabase.from('products').select('*').eq('shop_id', shopData.id),
@@ -233,6 +234,8 @@ export default function BusinessDashboard() {
       upi_id: shopForm.upi_id || null,
       upi_qr_url: shopForm.upi_qr_url || null,
       phone: shopForm.phone || null,
+      delivery_fee: parseFloat(shopForm.delivery_fee) || 0,
+      packaging_fee: parseFloat(shopForm.packaging_fee) || 0,
     } as any).eq('id', shop.id);
     if (error) { toast.error(error.message); return; }
     toast.success('Settings saved!');
@@ -578,6 +581,22 @@ export default function BusinessDashboard() {
               <div>
                 <label className="text-sm font-medium block mb-1">Postal Codes (comma-separated)</label>
                 <Input value={shopForm.postal_codes} onChange={e => setShopForm(p => ({ ...p, postal_codes: e.target.value }))} placeholder="500001, 500002" />
+              </div>
+
+              {/* Charges */}
+              <div className="border-t pt-4 mt-2">
+                <h4 className="text-sm font-semibold flex items-center gap-2 mb-3"><DollarSign className="h-4 w-4 text-primary" /> Charges & Fees</h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-sm font-medium block mb-1">Delivery Fee (₹)</label>
+                    <Input type="number" value={shopForm.delivery_fee} onChange={e => setShopForm(p => ({ ...p, delivery_fee: e.target.value }))} placeholder="0" />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium block mb-1">Packaging Fee (₹)</label>
+                    <Input type="number" value={shopForm.packaging_fee} onChange={e => setShopForm(p => ({ ...p, packaging_fee: e.target.value }))} placeholder="0" />
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">These charges will be added to customer orders</p>
               </div>
 
               {/* Contact & Payment */}

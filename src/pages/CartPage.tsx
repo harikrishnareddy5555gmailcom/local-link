@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCart } from '@/contexts/CartContext';
 import { useLocationCtx } from '@/contexts/LocationContext';
@@ -11,6 +11,11 @@ import { toast } from 'sonner';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 
 type PaymentMethod = 'cod' | 'upi';
+
+interface ShopCharges {
+  delivery_fee: number;
+  packaging_fee: number;
+}
 
 export default function CartPage() {
   const { items, updateQuantity, removeItem, clearCart, total, itemCount } = useCart();
@@ -25,6 +30,28 @@ export default function CartPage() {
   const [showUpiDialog, setShowUpiDialog] = useState(false);
   const [shopUpiDetails, setShopUpiDetails] = useState<{ upi_id: string | null; upi_qr_url: string | null; name: string } | null>(null);
   const [paymentReference, setPaymentReference] = useState('');
+  const [shopCharges, setShopCharges] = useState<ShopCharges>({ delivery_fee: 0, packaging_fee: 0 });
+  const [platformFee, setPlatformFee] = useState(0);
+
+  // Fetch charges when cart items change
+  useEffect(() => {
+    const fetchCharges = async () => {
+      const shopId = items[0]?.product?.shop_id;
+      if (!shopId) return;
+      const [shopRes, settingsRes] = await Promise.all([
+        supabase.from('shops').select('delivery_fee, packaging_fee').eq('id', shopId).single(),
+        supabase.from('app_settings').select('value').eq('id', 'platform_fee').single(),
+      ]);
+      if (shopRes.data) {
+        setShopCharges({
+          delivery_fee: Number((shopRes.data as any).delivery_fee) || 0,
+          packaging_fee: Number((shopRes.data as any).packaging_fee) || 0,
+        });
+      }
+      if (settingsRes.data) setPlatformFee(Number(settingsRes.data.value) || 0);
+    };
+    if (items.length > 0) fetchCharges();
+  }, [items]);
 
   const applyCoupon = async () => {
     if (!couponCode.trim()) return;
@@ -42,7 +69,6 @@ export default function CartPage() {
   };
 
   const fetchShopUpiDetails = async () => {
-    // Get the first shop from cart items
     const shopId = items[0]?.product?.shop_id;
     if (!shopId) return;
     const { data } = await supabase.from('shops').select('name, upi_id, upi_qr_url').eq('id', shopId).single() as { data: any };
@@ -57,11 +83,13 @@ export default function CartPage() {
     }
   };
 
+  const extraCharges = shopCharges.delivery_fee + shopCharges.packaging_fee + platformFee;
+  const finalTotal = Math.max(0, total - discount + extraCharges);
+
   const handleCheckout = async () => {
     if (!user || !location) { toast.error('Please set your location first'); return; }
     if (items.length === 0) return;
 
-    // If UPI selected, fetch shop UPI details and show dialog
     if (paymentMethod === 'upi' && !paymentReference) {
       await fetchShopUpiDetails();
       return;
@@ -69,7 +97,6 @@ export default function CartPage() {
 
     setPlacing(true);
     try {
-      // Get user phone for delivery contact
       const { data: profile } = await supabase.from('profiles').select('phone').eq('user_id', user.id).single();
       const customerPhone = profile?.phone || '';
 
@@ -82,10 +109,11 @@ export default function CartPage() {
 
       for (const [shopId, shopItems] of Object.entries(shopGroups)) {
         const orderTotal = shopItems.reduce((s, i) => s + i.product.price * i.quantity, 0);
+        const grandTotal = Math.max(0, orderTotal - discount + extraCharges);
         const { data: order, error } = await supabase.from('orders').insert({
           customer_id: user.id, 
           shop_id: shopId, 
-          total: orderTotal - discount,
+          total: grandTotal,
           delivery_lat: location.lat, 
           delivery_lng: location.lng,
           delivery_address: deliveryAddress || `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`,
@@ -94,7 +122,7 @@ export default function CartPage() {
           payment_method: paymentMethod,
           payment_status: paymentMethod === 'upi' ? 'paid' : 'pending',
           payment_reference: paymentReference || null,
-          notes: customerPhone ? `Customer: ${customerPhone}` : '',
+          notes: `Customer: ${customerPhone} | Delivery: ₹${shopCharges.delivery_fee} | Packaging: ₹${shopCharges.packaging_fee} | Platform: ₹${platformFee}`,
         } as any).select().single();
         if (error) throw error;
         if (!order) throw new Error('Failed to create order');
@@ -123,8 +151,6 @@ export default function CartPage() {
       </div>
     );
   }
-
-  const finalTotal = Math.max(0, total - discount);
 
   return (
     <div className="pb-48">
@@ -233,7 +259,7 @@ export default function CartPage() {
 
               {shopUpiDetails.upi_qr_url && (
                 <div className="flex justify-center">
-                  <div className="p-4 bg-white rounded-xl border-2 border-border">
+                  <div className="p-4 bg-background rounded-xl border-2 border-border">
                     <img src={shopUpiDetails.upi_qr_url} alt="UPI QR Code" className="h-48 w-48 object-contain" />
                   </div>
                 </div>
@@ -289,6 +315,21 @@ export default function CartPage() {
             {discount > 0 && (
               <div className="flex justify-between text-sm">
                 <span className="text-primary">Discount</span><span className="text-primary">-₹{discount}</span>
+              </div>
+            )}
+            {shopCharges.delivery_fee > 0 && (
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Delivery Fee</span><span>₹{shopCharges.delivery_fee}</span>
+              </div>
+            )}
+            {shopCharges.packaging_fee > 0 && (
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Packaging Fee</span><span>₹{shopCharges.packaging_fee}</span>
+              </div>
+            )}
+            {platformFee > 0 && (
+              <div className="flex justify-between text-sm">
+                <span className="text-muted-foreground">Platform Fee</span><span>₹{platformFee}</span>
               </div>
             )}
             <div className="flex justify-between text-sm">
