@@ -8,10 +8,23 @@ import { toast } from 'sonner';
 import {
   Store, Package, ShoppingBag, BarChart3, Plus, Check, X, Clock,
   TrendingUp, DollarSign, AlertTriangle, Settings, Tag, Bell, Percent, Trash2, Image, Upload,
-  Phone, QrCode, CreditCard, Banknote, CheckCircle2,
+  Phone, QrCode, CreditCard, Banknote, CheckCircle2, Truck, User,
 } from 'lucide-react';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 type Tab = 'dashboard' | 'products' | 'orders' | 'offers' | 'settings';
+
+interface DeliveryAgent {
+  user_id: string;
+  full_name: string;
+  phone: string | null;
+}
 
 export default function BusinessDashboard() {
   const [tab, setTab] = useState<Tab>('dashboard');
@@ -21,6 +34,7 @@ export default function BusinessDashboard() {
   const [products, setProducts] = useState<any[]>([]);
   const [orders, setOrders] = useState<any[]>([]);
   const [offers, setOffers] = useState<any[]>([]);
+  const [deliveryAgents, setDeliveryAgents] = useState<DeliveryAgent[]>([]);
   const [loading, setLoading] = useState(true);
 
   const [newProduct, setNewProduct] = useState({ name: '', description: '', price: '', stock: '10' });
