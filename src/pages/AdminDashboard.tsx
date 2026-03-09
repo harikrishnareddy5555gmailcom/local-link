@@ -7,10 +7,17 @@ import { toast } from 'sonner';
 import {
   Shield, Users, Store, Truck, BarChart3, Package,
   DollarSign, Search, Tag, Trash2, CheckCircle2, XCircle,
-  Phone, Mail, Clock, UserCheck, UserX,
+  Phone, Mail, Clock, UserCheck, UserX, Grid3X3, Plus, Edit, Loader2,
 } from 'lucide-react';
 
-type Tab = 'overview' | 'users' | 'pending' | 'shops' | 'orders' | 'offers';
+type Tab = 'overview' | 'users' | 'pending' | 'shops' | 'orders' | 'offers' | 'categories';
+
+interface ShopCategory {
+  id: string;
+  name: string;
+  icon: string | null;
+  created_at: string;
+}
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState<Tab>('overview');
@@ -21,17 +28,24 @@ export default function AdminDashboard() {
   const [orders, setOrders] = useState<any[]>([]);
   const [offers, setOffers] = useState<any[]>([]);
   const [deliveries, setDeliveries] = useState<any[]>([]);
+  const [shopCategories, setShopCategories] = useState<ShopCategory[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Category form state
+  const [newCategory, setNewCategory] = useState({ name: '', icon: '' });
+  const [editingCategory, setEditingCategory] = useState<ShopCategory | null>(null);
+  const [categoryLoading, setCategoryLoading] = useState(false);
 
   const fetchData = async () => {
     try {
-      const [profilesRes, rolesRes, shopsRes, ordersRes, offersRes, deliveriesRes] = await Promise.all([
+      const [profilesRes, rolesRes, shopsRes, ordersRes, offersRes, deliveriesRes, categoriesRes] = await Promise.all([
         supabase.from('profiles').select('*'),
         supabase.from('user_roles').select('*'),
         supabase.from('shops').select('*'),
         supabase.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(100),
         supabase.from('offers').select('*'),
         supabase.from('deliveries').select('*'),
+        supabase.from('shop_categories').select('*').order('name'),
       ]);
       const roles = rolesRes.data || [];
       const profilesWithRoles = (profilesRes.data || []).map(p => ({
@@ -43,6 +57,7 @@ export default function AdminDashboard() {
       setOrders(ordersRes.data || []);
       setOffers(offersRes.data || []);
       setDeliveries(deliveriesRes.data || []);
+      setShopCategories(categoriesRes.data || []);
     } catch (err) {
       console.error('Admin fetchData error:', err);
     } finally {
@@ -72,6 +87,42 @@ export default function AdminDashboard() {
     toast.success('User rejected');
   };
 
+  // Category CRUD functions
+  const addCategory = async () => {
+    if (!newCategory.name.trim()) { toast.error('Category name is required'); return; }
+    setCategoryLoading(true);
+    const { data, error } = await supabase.from('shop_categories').insert({
+      name: newCategory.name.trim(),
+      icon: newCategory.icon.trim() || null,
+    }).select().single();
+    setCategoryLoading(false);
+    if (error) { toast.error(error.message); return; }
+    setShopCategories(prev => [...prev, data].sort((a, b) => a.name.localeCompare(b.name)));
+    setNewCategory({ name: '', icon: '' });
+    toast.success('Category added!');
+  };
+
+  const updateCategory = async () => {
+    if (!editingCategory) return;
+    setCategoryLoading(true);
+    const { error } = await supabase.from('shop_categories').update({
+      name: editingCategory.name,
+      icon: editingCategory.icon || null,
+    }).eq('id', editingCategory.id);
+    setCategoryLoading(false);
+    if (error) { toast.error(error.message); return; }
+    setShopCategories(prev => prev.map(c => c.id === editingCategory.id ? editingCategory : c));
+    setEditingCategory(null);
+    toast.success('Category updated!');
+  };
+
+  const deleteCategory = async (id: string) => {
+    const { error } = await supabase.from('shop_categories').delete().eq('id', id);
+    if (error) { toast.error(error.message); return; }
+    setShopCategories(prev => prev.filter(c => c.id !== id));
+    toast.success('Category deleted');
+  };
+
   const pendingUsers = users.filter(u => !u.is_approved && (u.role === 'business_owner' || u.role === 'delivery_agent'));
 
   const tabs = [
@@ -79,6 +130,7 @@ export default function AdminDashboard() {
     { id: 'pending' as Tab, label: `Pending (${pendingUsers.length})`, icon: <Clock className="h-4 w-4" /> },
     { id: 'users' as Tab, label: 'Users', icon: <Users className="h-4 w-4" /> },
     { id: 'shops' as Tab, label: 'Shops', icon: <Store className="h-4 w-4" /> },
+    { id: 'categories' as Tab, label: 'Categories', icon: <Grid3X3 className="h-4 w-4" /> },
     { id: 'orders' as Tab, label: 'Orders', icon: <Package className="h-4 w-4" /> },
     { id: 'offers' as Tab, label: 'Offers', icon: <Tag className="h-4 w-4" /> },
   ];
