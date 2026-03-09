@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import { CartItem, Product } from '@/lib/types';
+import { toast } from 'sonner';
 
 interface CartContextType {
   items: CartItem[];
