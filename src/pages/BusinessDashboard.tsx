@@ -70,6 +70,24 @@ export default function BusinessDashboard() {
           setOrders(ordsRes.data || []);
           setOffers(offsRes.data || []);
         }
+
+        // Fetch approved delivery agents
+        const { data: agentsData } = await supabase
+          .from('profiles')
+          .select('user_id, full_name, phone')
+          .eq('is_approved', true);
+        
+        if (agentsData) {
+          // Filter to only delivery agents by checking user_roles
+          const { data: rolesData } = await supabase
+            .from('user_roles')
+            .select('user_id')
+            .eq('role', 'delivery_agent');
+          
+          const agentUserIds = new Set((rolesData || []).map(r => r.user_id));
+          const agents = agentsData.filter(a => agentUserIds.has(a.user_id));
+          setDeliveryAgents(agents);
+        }
       } catch (err) {
         console.error('Business fetchData error:', err);
       } finally {
