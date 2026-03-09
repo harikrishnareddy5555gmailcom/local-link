@@ -49,6 +49,10 @@ export default function BusinessDashboard() {
     if (!user) return;
     const fetchData = async () => {
       try {
+        // Fetch shop categories
+        const { data: catData } = await supabase.from('shop_categories').select('*').order('name');
+        setShopCategories(catData || []);
+
         const { data: shopData } = await supabase
           .from('shops').select('*').eq('owner_id', user.id).limit(1).single();
         
@@ -62,6 +66,7 @@ export default function BusinessDashboard() {
             postal_codes: (sd.postal_codes || []).join(', '),
             upi_id: sd.upi_id || '', upi_qr_url: sd.upi_qr_url || '', phone: sd.phone || '',
             delivery_fee: String(sd.delivery_fee || 0), packaging_fee: String(sd.packaging_fee || 0),
+            category_id: sd.category_id || '',
           });
           const [prodsRes, ordsRes, offsRes] = await Promise.all([
             supabase.from('products').select('*').eq('shop_id', shopData.id),
