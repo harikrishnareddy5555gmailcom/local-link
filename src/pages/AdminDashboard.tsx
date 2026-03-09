@@ -7,10 +7,17 @@ import { toast } from 'sonner';
 import {
   Shield, Users, Store, Truck, BarChart3, Package,
   DollarSign, Search, Tag, Trash2, CheckCircle2, XCircle,
-  Phone, Mail, Clock, UserCheck, UserX,
+  Phone, Mail, Clock, UserCheck, UserX, Grid3X3, Plus, Edit, Loader2,
 } from 'lucide-react';
 
-type Tab = 'overview' | 'users' | 'pending' | 'shops' | 'orders' | 'offers';
+type Tab = 'overview' | 'users' | 'pending' | 'shops' | 'orders' | 'offers' | 'categories';
+
+interface ShopCategory {
+  id: string;
+  name: string;
+  icon: string | null;
+  created_at: string;
+}
 
 export default function AdminDashboard() {
   const [tab, setTab] = useState<Tab>('overview');
@@ -21,17 +28,24 @@ export default function AdminDashboard() {
   const [orders, setOrders] = useState<any[]>([]);
   const [offers, setOffers] = useState<any[]>([]);
   const [deliveries, setDeliveries] = useState<any[]>([]);
+  const [shopCategories, setShopCategories] = useState<ShopCategory[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Category form state
+  const [newCategory, setNewCategory] = useState({ name: '', icon: '' });
+  const [editingCategory, setEditingCategory] = useState<ShopCategory | null>(null);
+  const [categoryLoading, setCategoryLoading] = useState(false);
 
   const fetchData = async () => {
     try {
-      const [profilesRes, rolesRes, shopsRes, ordersRes, offersRes, deliveriesRes] = await Promise.all([
+      const [profilesRes, rolesRes, shopsRes, ordersRes, offersRes, deliveriesRes, categoriesRes] = await Promise.all([
         supabase.from('profiles').select('*'),
         supabase.from('user_roles').select('*'),
         supabase.from('shops').select('*'),
         supabase.from('orders').select('*, order_items(*)').order('created_at', { ascending: false }).limit(100),
         supabase.from('offers').select('*'),
         supabase.from('deliveries').select('*'),
+        supabase.from('shop_categories').select('*').order('name'),
       ]);
       const roles = rolesRes.data || [];
       const profilesWithRoles = (profilesRes.data || []).map(p => ({
@@ -43,6 +57,7 @@ export default function AdminDashboard() {
       setOrders(ordersRes.data || []);
       setOffers(offersRes.data || []);
       setDeliveries(deliveriesRes.data || []);
+      setShopCategories(categoriesRes.data || []);
     } catch (err) {
       console.error('Admin fetchData error:', err);
     } finally {
@@ -72,6 +87,42 @@ export default function AdminDashboard() {
     toast.success('User rejected');
   };
 
+  // Category CRUD functions
+  const addCategory = async () => {
+    if (!newCategory.name.trim()) { toast.error('Category name is required'); return; }
+    setCategoryLoading(true);
+    const { data, error } = await supabase.from('shop_categories').insert({
+      name: newCategory.name.trim(),
+      icon: newCategory.icon.trim() || null,
+    }).select().single();
+    setCategoryLoading(false);
+    if (error) { toast.error(error.message); return; }
+    setShopCategories(prev => [...prev, data].sort((a, b) => a.name.localeCompare(b.name)));
+    setNewCategory({ name: '', icon: '' });
+    toast.success('Category added!');
+  };
+
+  const updateCategory = async () => {
+    if (!editingCategory) return;
+    setCategoryLoading(true);
+    const { error } = await supabase.from('shop_categories').update({
+      name: editingCategory.name,
+      icon: editingCategory.icon || null,
+    }).eq('id', editingCategory.id);
+    setCategoryLoading(false);
+    if (error) { toast.error(error.message); return; }
+    setShopCategories(prev => prev.map(c => c.id === editingCategory.id ? editingCategory : c));
+    setEditingCategory(null);
+    toast.success('Category updated!');
+  };
+
+  const deleteCategory = async (id: string) => {
+    const { error } = await supabase.from('shop_categories').delete().eq('id', id);
+    if (error) { toast.error(error.message); return; }
+    setShopCategories(prev => prev.filter(c => c.id !== id));
+    toast.success('Category deleted');
+  };
+
   const pendingUsers = users.filter(u => !u.is_approved && (u.role === 'business_owner' || u.role === 'delivery_agent'));
 
   const tabs = [
@@ -79,6 +130,7 @@ export default function AdminDashboard() {
     { id: 'pending' as Tab, label: `Pending (${pendingUsers.length})`, icon: <Clock className="h-4 w-4" /> },
     { id: 'users' as Tab, label: 'Users', icon: <Users className="h-4 w-4" /> },
     { id: 'shops' as Tab, label: 'Shops', icon: <Store className="h-4 w-4" /> },
+    { id: 'categories' as Tab, label: 'Categories', icon: <Grid3X3 className="h-4 w-4" /> },
     { id: 'orders' as Tab, label: 'Orders', icon: <Package className="h-4 w-4" /> },
     { id: 'offers' as Tab, label: 'Offers', icon: <Tag className="h-4 w-4" /> },
   ];
@@ -385,6 +437,89 @@ export default function AdminDashboard() {
               <div className="text-center py-8">
                 <Tag className="h-8 w-8 text-muted-foreground/30 mx-auto mb-2" />
                 <p className="text-sm text-muted-foreground">No offers yet</p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {tab === 'categories' && (
+          <div className="space-y-4">
+            <h2 className="text-xl font-display font-bold">Shop Categories ({shopCategories.length})</h2>
+            
+            {/* Add new category form */}
+            <div className="geo-card p-4 space-y-3">
+              <p className="text-sm font-medium">Add New Category</p>
+              <div className="flex gap-3">
+                <Input 
+                  placeholder="Category name (e.g., Grocery)" 
+                  value={newCategory.name} 
+                  onChange={e => setNewCategory(p => ({ ...p, name: e.target.value }))} 
+                  className="flex-1"
+                />
+                <Input 
+                  placeholder="Icon (emoji, e.g., 🛒)" 
+                  value={newCategory.icon} 
+                  onChange={e => setNewCategory(p => ({ ...p, icon: e.target.value }))} 
+                  className="w-32"
+                />
+                <Button variant="hero" onClick={addCategory} disabled={categoryLoading}>
+                  {categoryLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className="h-4 w-4 mr-1" />}
+                  Add
+                </Button>
+              </div>
+            </div>
+
+            {/* Categories list */}
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {shopCategories.map(cat => (
+                <div key={cat.id} className="geo-card p-4">
+                  {editingCategory?.id === cat.id ? (
+                    <div className="space-y-2">
+                      <Input 
+                        value={editingCategory.name} 
+                        onChange={e => setEditingCategory(p => p ? { ...p, name: e.target.value } : null)}
+                        placeholder="Category name"
+                      />
+                      <div className="flex gap-2">
+                        <Input 
+                          value={editingCategory.icon || ''} 
+                          onChange={e => setEditingCategory(p => p ? { ...p, icon: e.target.value } : null)}
+                          placeholder="Icon"
+                          className="w-20"
+                        />
+                        <Button size="sm" onClick={updateCategory} disabled={categoryLoading}>
+                          {categoryLoading ? <Loader2 className="h-3 w-3 animate-spin" /> : <CheckCircle2 className="h-3 w-3" />}
+                        </Button>
+                        <Button size="sm" variant="ghost" onClick={() => setEditingCategory(null)}>
+                          <XCircle className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="text-xl">{cat.icon || '📦'}</span>
+                        <span className="font-medium">{cat.name}</span>
+                      </div>
+                      <div className="flex gap-1">
+                        <Button variant="ghost" size="sm" onClick={() => setEditingCategory(cat)}>
+                          <Edit className="h-3 w-3" />
+                        </Button>
+                        <Button variant="ghost" size="sm" className="text-destructive" onClick={() => deleteCategory(cat.id)}>
+                          <Trash2 className="h-3 w-3" />
+                        </Button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+
+            {shopCategories.length === 0 && (
+              <div className="text-center py-12">
+                <Grid3X3 className="h-12 w-12 text-muted-foreground/30 mx-auto mb-3" />
+                <p className="text-muted-foreground">No categories yet</p>
+                <p className="text-sm text-muted-foreground mt-1">Add categories like Grocery, Restaurant, Pharmacy, etc.</p>
               </div>
             )}
           </div>
