@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback } from 'react';
 import { CartItem, Product } from '@/lib/types';
+import { toast } from 'sonner';
 
 interface CartContextType {
   items: CartItem[];
@@ -18,6 +19,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const addItem = useCallback((product: Product) => {
     setItems(prev => {
+      // Prevent adding items from different shops
+      if (prev.length > 0 && prev[0].product.shop_id !== product.shop_id) {
+        toast.info('Cart cleared — you can only order from one shop at a time');
+        return [{ product, quantity: 1 }];
+      }
       const existing = prev.find(i => i.product.id === product.id);
       if (existing) {
         return prev.map(i => i.product.id === product.id ? { ...i, quantity: i.quantity + 1 } : i);

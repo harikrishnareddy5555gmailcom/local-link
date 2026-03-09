@@ -8,7 +8,7 @@ import { toast } from 'sonner';
 import {
   Store, Package, ShoppingBag, BarChart3, Plus, Check, X, Clock,
   TrendingUp, DollarSign, AlertTriangle, Settings, Tag, Bell, Percent, Trash2, Image, Upload,
-  Phone, QrCode, CreditCard, Banknote, CheckCircle2, Truck, User,
+  Phone, QrCode, CreditCard, Banknote, CheckCircle2, Truck, User, Navigation, MapPin,
 } from 'lucide-react';
 import {
   Select,
@@ -42,12 +42,17 @@ export default function BusinessDashboard() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [newOffer, setNewOffer] = useState({ title: '', code: '', type: 'percentage' as string, value: '', min_order: '0', valid_days: '30' });
-  const [shopForm, setShopForm] = useState({ name: '', description: '', delivery_radius_km: '3', opening_time: '08:00', closing_time: '22:00', postal_codes: '', upi_id: '', upi_qr_url: '', phone: '', delivery_fee: '0', packaging_fee: '0' });
+  const [shopForm, setShopForm] = useState({ name: '', description: '', delivery_radius_km: '3', opening_time: '08:00', closing_time: '22:00', postal_codes: '', upi_id: '', upi_qr_url: '', phone: '', delivery_fee: '0', packaging_fee: '0', category_id: '' });
+  const [shopCategories, setShopCategories] = useState<any[]>([]);
 
   useEffect(() => {
     if (!user) return;
     const fetchData = async () => {
       try {
+        // Fetch shop categories
+        const { data: catData } = await supabase.from('shop_categories').select('*').order('name');
+        setShopCategories(catData || []);
+
         const { data: shopData } = await supabase
           .from('shops').select('*').eq('owner_id', user.id).limit(1).single();
         
@@ -61,6 +66,7 @@ export default function BusinessDashboard() {
             postal_codes: (sd.postal_codes || []).join(', '),
             upi_id: sd.upi_id || '', upi_qr_url: sd.upi_qr_url || '', phone: sd.phone || '',
             delivery_fee: String(sd.delivery_fee || 0), packaging_fee: String(sd.packaging_fee || 0),
+            category_id: sd.category_id || '',
           });
           const [prodsRes, ordsRes, offsRes] = await Promise.all([
             supabase.from('products').select('*').eq('shop_id', shopData.id),
@@ -109,12 +115,17 @@ export default function BusinessDashboard() {
     return () => { supabase.removeChannel(channel); };
   }, [shop?.id]);
 
+  const [shopLocation, setShopLocation] = useState<{ lat: number; lng: number } | null>(null);
+
   const createShop = async () => {
     if (!user) return;
+    if (!shopLocation) { toast.error('Please set your shop location using GPS or map'); return; }
     const { data, error } = await supabase.from('shops').insert({
       owner_id: user.id, name: shopForm.name || 'My Shop', description: shopForm.description,
-      lat: 17.385, lng: 78.4867, delivery_radius_km: parseFloat(shopForm.delivery_radius_km) || 3,
+      lat: shopLocation.lat, lng: shopLocation.lng, 
+      delivery_radius_km: parseFloat(shopForm.delivery_radius_km) || 3,
       opening_time: shopForm.opening_time, closing_time: shopForm.closing_time,
+      category_id: shopForm.category_id || null,
     }).select().single();
     if (error) { toast.error(error.message); return; }
     setShop(data);
@@ -236,6 +247,7 @@ export default function BusinessDashboard() {
       phone: shopForm.phone || null,
       delivery_fee: parseFloat(shopForm.delivery_fee) || 0,
       packaging_fee: parseFloat(shopForm.packaging_fee) || 0,
+      category_id: shopForm.category_id || null,
     } as any).eq('id', shop.id);
     if (error) { toast.error(error.message); return; }
     toast.success('Settings saved!');
@@ -261,6 +273,18 @@ export default function BusinessDashboard() {
   }
 
   if (!shop) {
+    const handleGetLocation = () => {
+      if (navigator.geolocation) {
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            setShopLocation({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+            toast.success('Location set!');
+          },
+          () => toast.error('Unable to get location. Please allow location access.')
+        );
+      }
+    };
+
     return (
       <div className="p-6 max-w-md mx-auto">
         <h2 className="text-2xl font-display font-bold mb-2">Create Your Shop</h2>
@@ -274,7 +298,32 @@ export default function BusinessDashboard() {
             <label className="text-sm font-medium block mb-1">Description</label>
             <Input value={shopForm.description} onChange={e => setShopForm(p => ({ ...p, description: e.target.value }))} placeholder="Fresh groceries delivered fast" />
           </div>
-          <Button variant="hero" className="w-full" onClick={createShop}>Create Shop</Button>
+          {shopCategories.length > 0 && (
+            <div>
+              <label className="text-sm font-medium block mb-1">Category</label>
+              <Select value={shopForm.category_id} onValueChange={(val) => setShopForm(p => ({ ...p, category_id: val }))}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a category" />
+                </SelectTrigger>
+                <SelectContent>
+                  {shopCategories.map((cat: any) => (
+                    <SelectItem key={cat.id} value={cat.id}>
+                      <span className="flex items-center gap-2">{cat.icon || '📦'} {cat.name}</span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <div>
+            <label className="text-sm font-medium block mb-1">Shop Location</label>
+            <Button variant="outline" className="w-full" onClick={handleGetLocation}>
+              <Navigation className="h-4 w-4 mr-2" />
+              {shopLocation ? `📍 ${shopLocation.lat.toFixed(4)}, ${shopLocation.lng.toFixed(4)}` : 'Use Current Location'}
+            </Button>
+            {!shopLocation && <p className="text-xs text-muted-foreground mt-1">Required — customers will find you based on this location</p>}
+          </div>
+          <Button variant="hero" className="w-full" onClick={createShop} disabled={!shopForm.name}>Create Shop</Button>
         </div>
       </div>
     );
@@ -564,6 +613,23 @@ export default function BusinessDashboard() {
                 <label className="text-sm font-medium block mb-1">Description</label>
                 <Input value={shopForm.description} onChange={e => setShopForm(p => ({ ...p, description: e.target.value }))} />
               </div>
+              {shopCategories.length > 0 && (
+                <div>
+                  <label className="text-sm font-medium block mb-1">Shop Category</label>
+                  <Select value={shopForm.category_id} onValueChange={(val) => setShopForm(p => ({ ...p, category_id: val }))}>
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select a category" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {shopCategories.map((cat: any) => (
+                        <SelectItem key={cat.id} value={cat.id}>
+                          <span className="flex items-center gap-2">{cat.icon || '📦'} {cat.name}</span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="text-sm font-medium block mb-1">Opening Time</label>
