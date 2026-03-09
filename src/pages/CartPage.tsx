@@ -349,8 +349,6 @@ export default function CartPage() {
     </div>
   );
 }
-  const { items, updateQuantity, removeItem, clearCart, total, itemCount } = useCart();
-  const { location, address } = useLocationCtx();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [couponCode, setCouponCode] = useState('');
