@@ -220,6 +220,18 @@ export default function AdminDashboard() {
               </div>
             </div>
 
+            {/* Platform Fee Management */}
+            <div className="geo-card p-5">
+              <h3 className="font-display font-semibold mb-3 flex items-center gap-2">
+                <DollarSign className="h-4 w-4 text-primary" /> Platform Fee (₹)
+              </h3>
+              <p className="text-xs text-muted-foreground mb-3">This fee is added to every customer order across all shops</p>
+              <div className="flex gap-2 items-center">
+                <Input type="number" value={platformFee} onChange={e => setPlatformFee(e.target.value)} className="w-32" placeholder="0" />
+                <Button variant="default" size="sm" onClick={savePlatformFee}>Save</Button>
+              </div>
+            </div>
+
             <div className="geo-card p-6">
               <h3 className="font-display font-semibold mb-4">Recent Orders</h3>
               {orders.slice(0, 10).map(order => (
