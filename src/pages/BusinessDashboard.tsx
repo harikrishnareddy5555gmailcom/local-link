@@ -234,6 +234,8 @@ export default function BusinessDashboard() {
       upi_id: shopForm.upi_id || null,
       upi_qr_url: shopForm.upi_qr_url || null,
       phone: shopForm.phone || null,
+      delivery_fee: parseFloat(shopForm.delivery_fee) || 0,
+      packaging_fee: parseFloat(shopForm.packaging_fee) || 0,
     } as any).eq('id', shop.id);
     if (error) { toast.error(error.message); return; }
     toast.success('Settings saved!');
