@@ -250,7 +250,9 @@ export default function AdminDashboard() {
                         <tr key={u.id} className="border-b last:border-0 hover:bg-secondary/30 transition-colors">
                           <td className="p-3">
                             <p className="font-medium text-sm">{u.full_name || 'Unnamed'}</p>
-                            <p className="text-xs text-muted-foreground">{u.user_id?.slice(0, 12)}...</p>
+                          </td>
+                          <td className="p-3">
+                            <p className="text-sm text-muted-foreground">{u.email || '—'}</p>
                           </td>
                           <td className="p-3">
                             {u.phone ? (
