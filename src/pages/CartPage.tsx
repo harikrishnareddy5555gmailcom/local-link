@@ -97,7 +97,7 @@ export default function CartPage() {
 
     setPlacing(true);
     try {
-      const { data: profile } = await supabase.from('profiles').select('phone').eq('user_id', user.id).single();
+      const { data: profile } = await supabase.from('profiles').select('phone').eq('user_id', user.id).maybeSingle();
       const customerPhone = profile?.phone || '';
 
       const shopGroups = items.reduce((acc, item) => {
