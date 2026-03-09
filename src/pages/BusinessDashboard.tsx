@@ -247,6 +247,7 @@ export default function BusinessDashboard() {
       phone: shopForm.phone || null,
       delivery_fee: parseFloat(shopForm.delivery_fee) || 0,
       packaging_fee: parseFloat(shopForm.packaging_fee) || 0,
+      category_id: shopForm.category_id || null,
     } as any).eq('id', shop.id);
     if (error) { toast.error(error.message); return; }
     toast.success('Settings saved!');
