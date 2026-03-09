@@ -583,6 +583,22 @@ export default function BusinessDashboard() {
                 <Input value={shopForm.postal_codes} onChange={e => setShopForm(p => ({ ...p, postal_codes: e.target.value }))} placeholder="500001, 500002" />
               </div>
 
+              {/* Charges */}
+              <div className="border-t pt-4 mt-2">
+                <h4 className="text-sm font-semibold flex items-center gap-2 mb-3"><DollarSign className="h-4 w-4 text-primary" /> Charges & Fees</h4>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="text-sm font-medium block mb-1">Delivery Fee (₹)</label>
+                    <Input type="number" value={shopForm.delivery_fee} onChange={e => setShopForm(p => ({ ...p, delivery_fee: e.target.value }))} placeholder="0" />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium block mb-1">Packaging Fee (₹)</label>
+                    <Input type="number" value={shopForm.packaging_fee} onChange={e => setShopForm(p => ({ ...p, packaging_fee: e.target.value }))} placeholder="0" />
+                  </div>
+                </div>
+                <p className="text-xs text-muted-foreground mt-1">These charges will be added to customer orders</p>
+              </div>
+
               {/* Contact & Payment */}
               <div className="border-t pt-4 mt-2">
                 <h4 className="text-sm font-semibold flex items-center gap-2 mb-3"><Phone className="h-4 w-4 text-primary" /> Contact & Payment</h4>
