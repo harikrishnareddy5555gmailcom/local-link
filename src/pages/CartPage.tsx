@@ -71,6 +71,7 @@ export default function CartPage() {
     try {
       // Get user phone for delivery contact
       const { data: profile } = await supabase.from('profiles').select('phone').eq('user_id', user.id).single();
+      const customerPhone = profile?.phone || '';
 
       const shopGroups = items.reduce((acc, item) => {
         const shopId = item.product.shop_id || 'unknown';
@@ -82,14 +83,19 @@ export default function CartPage() {
       for (const [shopId, shopItems] of Object.entries(shopGroups)) {
         const orderTotal = shopItems.reduce((s, i) => s + i.product.price * i.quantity, 0);
         const { data: order, error } = await supabase.from('orders').insert({
-          customer_id: user.id, shop_id: shopId, total: orderTotal - discount,
-          delivery_lat: location.lat, delivery_lng: location.lng,
+          customer_id: user.id, 
+          shop_id: shopId, 
+          total: orderTotal - discount,
+          delivery_lat: location.lat, 
+          delivery_lng: location.lng,
           delivery_address: deliveryAddress || `${location.lat.toFixed(4)}, ${location.lng.toFixed(4)}`,
-          coupon_code: couponCode || null, discount,
+          coupon_code: couponCode || null, 
+          discount,
           payment_method: paymentMethod,
           payment_status: paymentMethod === 'upi' ? 'paid' : 'pending',
           payment_reference: paymentReference || null,
-        }).select().single();
+          notes: customerPhone ? `Customer: ${customerPhone}` : '',
+        } as any).select().single();
         if (error) throw error;
         if (!order) throw new Error('Failed to create order');
         const orderItems = shopItems.map(item => ({
