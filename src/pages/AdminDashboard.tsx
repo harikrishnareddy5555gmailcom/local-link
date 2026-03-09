@@ -230,6 +230,7 @@ export default function AdminDashboard() {
                   <thead>
                     <tr className="border-b bg-secondary/50">
                       <th className="text-left p-3 text-sm font-medium text-muted-foreground">Name</th>
+                      <th className="text-left p-3 text-sm font-medium text-muted-foreground">Email</th>
                       <th className="text-left p-3 text-sm font-medium text-muted-foreground">Phone</th>
                       <th className="text-left p-3 text-sm font-medium text-muted-foreground">Role</th>
                       <th className="text-left p-3 text-sm font-medium text-muted-foreground">Status</th>
