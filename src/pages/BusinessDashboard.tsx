@@ -456,6 +456,30 @@ export default function BusinessDashboard() {
                       {order.status === 'PREPARING' && (
                         <Button variant="default" size="sm" onClick={() => updateOrderStatus(order.id, 'READY_FOR_PICKUP')}>Ready for Pickup</Button>
                       )}
+                      {order.status === 'READY_FOR_PICKUP' && deliveryAgents.length > 0 && (
+                        <div className="flex items-center gap-2">
+                          <Truck className="h-4 w-4 text-primary" />
+                          <Select onValueChange={(agentId) => assignDeliveryAgent(order.id, agentId)}>
+                            <SelectTrigger className="w-[180px] h-8 text-xs">
+                              <SelectValue placeholder="Assign delivery agent" />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {deliveryAgents.map(agent => (
+                                <SelectItem key={agent.user_id} value={agent.user_id}>
+                                  <div className="flex items-center gap-2">
+                                    <User className="h-3 w-3" />
+                                    <span>{agent.full_name}</span>
+                                    {agent.phone && <span className="text-muted-foreground">({agent.phone})</span>}
+                                  </div>
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                      )}
+                      {order.status === 'READY_FOR_PICKUP' && deliveryAgents.length === 0 && (
+                        <span className="text-xs text-muted-foreground">No delivery agents available</span>
+                      )}
                       {(order as any).payment_method === 'upi' && (order as any).payment_status !== 'confirmed' && (
                         <Button variant="outline" size="sm" className="text-primary border-primary" onClick={() => confirmPayment(order.id)}>
                           <CheckCircle2 className="h-3 w-3 mr-1" /> Confirm Payment
