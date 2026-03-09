@@ -182,7 +182,7 @@ export default function ShopDetailPage() {
               {reviews.map(review => (
                 <div key={review.id} className="geo-card p-4">
                   <div className="flex items-center justify-between mb-1">
-                    <span className="font-medium text-sm">{review.profiles?.full_name || 'Customer'}</span>
+                    <span className="font-medium text-sm">{review.reviewer_name || 'Customer'}</span>
                     <div className="flex items-center gap-1">
                       {Array.from({ length: 5 }).map((_, i) => (
                         <Star key={i} className={`h-3 w-3 ${i < review.rating ? 'text-accent fill-accent' : 'text-muted-foreground/30'}`} />
