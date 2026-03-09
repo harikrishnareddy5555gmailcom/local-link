@@ -30,6 +30,7 @@ export default function AdminDashboard() {
   const [deliveries, setDeliveries] = useState<any[]>([]);
   const [shopCategories, setShopCategories] = useState<ShopCategory[]>([]);
   const [loading, setLoading] = useState(true);
+  const [platformFee, setPlatformFee] = useState('0');
 
   // Category form state
   const [newCategory, setNewCategory] = useState({ name: '', icon: '' });
